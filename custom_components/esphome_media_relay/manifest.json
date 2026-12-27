@@ -1,0 +1,31 @@
+{
+  "domain": "esphome_media_relay",
+  "name": "ESPHome Media Relay",
+  "after_dependencies": [
+    "camera",
+    "esphome",
+    "zeroconf"
+  ],
+  "codeowners": [
+    "@p1ngb4ck"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "ffmpeg",
+    "frontend",
+    "http",
+    "media_source",
+    "panel_custom"
+  ],
+  "documentation": "https://github.com/p1ngb4ck/esphome-media-relay",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/p1ngb4ck/esphome-media-relay/issues",
+  "requirements": [
+    "mutagen>=1.45",
+    "py-tgcalls==3.0.0",
+    "pyrogrammod==2.4.1",
+    "segno>=1.5"
+  ],
+  "version": "0.10.11"
+}

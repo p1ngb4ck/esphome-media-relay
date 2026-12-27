@@ -1,0 +1,532 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ESPHome Media Relay",
+        "menu_options": {
+          "panel": "Video panel (ESPHome)",
+          "enigma2": "Enigma2 receiver (OpenWebif)",
+          "m3u": "M3U / IPTV playlist",
+          "worker": "ESPHome Media Relay worker (Chromium and ffmpeg on another machine)",
+          "telegram": "Telegram account (video calls on the panels)",
+          "installer": "P4NOS installer (put P4NOS on an ESP32-P4 board from the browser)"
+        }
+      },
+      "panel": {
+        "title": "Video panel",
+        "description": "Panels found among the ESPHome devices (those with the extended API services' audio actions or status sensor). Another panel -- older firmware, or one known only by its address -- is set up by hand.",
+        "data": {
+          "panel": "Panel"
+        }
+      },
+      "enigma2": {
+        "title": "Enigma2 receiver",
+        "description": "Channels from the receiver's OpenWebif, streamed from its streaming port.",
+        "data": {
+          "name": "Name",
+          "url": "OpenWebif address",
+          "username": "Username",
+          "password": "Password",
+          "stream_port": "Streaming port",
+          "bouquet": "Only this bouquet (empty: all)"
+        }
+      },
+      "m3u": {
+        "title": "M3U / IPTV playlist",
+        "description": "A playlist URL, or the path of a playlist file on the Home Assistant host. Its entries are network addresses (http, https, rtsp, rtmp, srt, udp, rtp): IPTV channels, radio stations, video files.",
+        "data": {
+          "name": "Name",
+          "url": "Playlist URL or file path"
+        }
+      },
+      "panel_setup": {
+        "title": "Video panel",
+        "description": "One media player for pictures and sound: pictures play through this integration, sound on the panel's own audio player through its actions. The picture's size and turn come from the panel. The ESPHome device's address is {address}.",
+        "data": {
+          "ha_sound": "Home Assistant media sound: panel = the panel's own player through this relay, media_player = the panel's speaker media player",
+          "host": "Panel address",
+          "port": "Stream port",
+          "dashboard": "Dashboard shown while nothing plays (Home Assistant's own pages as a path such as /lovelace/0, others as an address)",
+          "dashboard_scheme": "Dashboard color scheme",
+          "fps": "Frames per second",
+          "quality": "JPEG quality (ffmpeg -q:v, 2 best .. 31 smallest)",
+          "tap_to_stop": "A tap on the panel stops playback",
+          "audio_codec": "Sound codec in the stream (auto: what the panel's audio_codec allows)",
+          "sample_rate": "Sample rate (a preferred one where the panel's audio output takes it, else the output's own)",
+          "channels": "Channels (mono: only the source's left or right channel)",
+          "output_entity": "Audio output select",
+          "default_output": "Audio output when the panel comes online",
+          "dashboard_quality": "Dashboard JPEG quality (highest)",
+          "dashboard_fps": "Dashboard pictures per second (0: as many as the panel takes)",
+          "dashboard_keep": "Keep the dashboard's browser page this many minutes after it was last shown (0: close it right away)",
+          "desktop_quality": "Remote desktop JPEG quality (highest)",
+          "desktop_fps": "Remote desktop pictures per second (0: as many as the panel takes)",
+          "browser_app": "Browser: which browser of this host (empty: the first one found)",
+          "browser_home": "Browser: start page",
+          "browser_profile": "Browser: profile folder (empty: one per panel and browser, made when missing)",
+          "browser_keep": "Browser: keep it running this many minutes after the panel left it (0: end it right away)",
+          "keyboard_source": "Keyboard layouts: xkeyboard-config release archive (URL)",
+          "keyboard_keysyms": "Keyboard layouts: libxkbcommon's xkbcommon-keysyms.h (URL)",
+          "cast_dir": "Screencasts: folder (empty: the media folder's screencasts/)",
+          "meta_verify_token": "Messenger: Meta webhook verify token",
+          "meta_app_secret": "Messenger: Meta app secret",
+          "cast_name": "Screencasts: file name (strftime, {panel} the panel's name)",
+          "cast_format": "Screencasts: format"
+        },
+        "data_description": {
+          "host": "Leave empty to use the ESPHome device's address.",
+          "port": "stream_receiver's `port` (filled in from the panel's status when it reports one).",
+          "output_entity": "An audio_router select on the panel. Empty: the one named \"Audio output\" on its ESPHome device. Its outputs are the player's sound modes.",
+          "default_output": "Empty: the output the panel selects itself (the last one used).",
+          "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
+          "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
+          "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
+          "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
+        }
+      },
+      "panel_manual": {
+        "title": "Video panel",
+        "description": "The panel's ESPHome device, or its address (with neither, there is nothing to play on). A panel without the extended API services' audio actions plays sound on a media player chosen next.",
+        "data": {
+          "device_id": "ESPHome device",
+          "host": "Address",
+          "name": "Name"
+        }
+      },
+      "panel_setup_audio": {
+        "title": "Video panel",
+        "description": "This panel has no audio actions of its own (a media player without `extended_api_services`): its sound plays on the media player chosen here. The picture's size and turn come from the panel. The ESPHome device's address is {address}.",
+        "data": {
+          "host": "Panel address",
+          "port": "Stream port",
+          "dashboard": "Dashboard shown while nothing plays (Home Assistant's own pages as a path such as /lovelace/0, others as an address)",
+          "dashboard_scheme": "Dashboard color scheme",
+          "fps": "Frames per second",
+          "quality": "JPEG quality (ffmpeg -q:v, 2 best .. 31 smallest)",
+          "tap_to_stop": "A tap on the panel stops playback",
+          "audio_codec": "Sound codec in the stream (auto: what the panel's audio_codec allows)",
+          "sample_rate": "Sample rate (a preferred one where the panel's audio output takes it, else the output's own)",
+          "channels": "Channels (mono: only the source's left or right channel)",
+          "audio_entity": "Audio player",
+          "output_entity": "Audio output select",
+          "default_output": "Audio output when the panel comes online",
+          "dashboard_quality": "Dashboard JPEG quality (highest)",
+          "dashboard_fps": "Dashboard pictures per second (0: as many as the panel takes)",
+          "dashboard_keep": "Keep the dashboard's browser page this many minutes after it was last shown (0: close it right away)",
+          "desktop_quality": "Remote desktop JPEG quality (highest)",
+          "desktop_fps": "Remote desktop pictures per second (0: as many as the panel takes)",
+          "browser_app": "Browser: which browser of this host (empty: the first one found)",
+          "browser_home": "Browser: start page",
+          "browser_profile": "Browser: profile folder (empty: one per panel and browser, made when missing)",
+          "browser_keep": "Browser: keep it running this many minutes after the panel left it (0: end it right away)",
+          "keyboard_source": "Keyboard layouts: xkeyboard-config release archive (URL)",
+          "keyboard_keysyms": "Keyboard layouts: libxkbcommon's xkbcommon-keysyms.h (URL)",
+          "cast_dir": "Screencasts: folder (empty: the media folder's screencasts/)",
+          "meta_verify_token": "Messenger: Meta webhook verify token",
+          "meta_app_secret": "Messenger: Meta app secret",
+          "cast_name": "Screencasts: file name (strftime, {panel} the panel's name)",
+          "cast_format": "Screencasts: format"
+        },
+        "data_description": {
+          "host": "Leave empty to use the ESPHome device's address.",
+          "port": "stream_receiver's `port` (filled in from the panel's status when it reports one).",
+          "audio_entity": "Plays sound without pictures, announcements and volume.",
+          "output_entity": "An audio_router select on the panel. Empty: the one named \"Audio output\" on its ESPHome device. Its outputs are the player's sound modes.",
+          "default_output": "Empty: the output the panel selects itself (the last one used).",
+          "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
+          "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
+          "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
+          "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
+        }
+      },
+      "dashboard_access": {
+        "title": "Dashboard access",
+        "description": "The panel shows a Home Assistant dashboard in a browser that runs inside Home Assistant, and that browser has to log in. With your consent this creates the Home Assistant user \"{user}\": local network only, in the group chosen below, with a long-lived access token that only this integration keeps and gives to that browser. The user is listed under Settings > People > Users, where it can be changed or removed; removing this panel removes it too. Without it, an existing user that may open the dashboard is chosen next.",
+        "data": {
+          "dashboard_access": "Create this user",
+          "dashboard_group": "Its group"
+        },
+        "data_description": {
+          "dashboard_group": "Read-only: sees the dashboard, cannot operate anything. User: can operate what the dashboard offers."
+        }
+      },
+      "dashboard_user": {
+        "title": "Dashboard user",
+        "description": "An existing Home Assistant user for the dashboard's browser to log in as: only users that may open this dashboard are listed. A long-lived access token of it is made for this panel; removing the panel removes the token, the user stays.",
+        "data": {
+          "dashboard_existing_user": "User"
+        }
+      },
+      "worker": {
+        "title": "ESPHome Media Relay worker",
+        "description": "A machine running the worker (`python -m relay_core.worker`, see its README) takes over dashboards, videos and, if you want, sound. It sends to the panels directly; whatever it cannot take plays here.",
+        "data": {
+          "host": "Address",
+          "port": "Port",
+          "token": "Token"
+        },
+        "data_description": {
+          "host": "The worker machine's address.",
+          "port": "The worker's port (8765 unless started with --port).",
+          "token": "The token the worker was started with (--token or MEDIA_RELAY_WORKER_TOKEN)."
+        }
+      },
+      "telegram": {
+        "title": "Telegram account",
+        "description": "Video calls between the panels and Telegram run through this account (a user account, not a bot). The API ID and hash come from my.telegram.org (API development tools). Next you log in by scanning a QR code with the Telegram app. Calls are off at first: switch them on in the entry's options.",
+        "data": {
+          "api_id": "API ID",
+          "api_hash": "API hash"
+        }
+      },
+      "installer": {
+        "title": "P4NOS installer",
+        "description": "Puts the web installer of P4NOS ({site}) on this Home Assistant. Administrators find it in the sidebar. It needs Home Assistant opened over HTTPS, and Chrome or Edge on the computer the board is connected to. Only the page comes from here: the firmware is downloaded from the builds repository, and the board gets its packages from the package repository. Install only from repositories you trust.",
+        "data": {
+          "provide_installer": "Provide the P4NOS installer",
+          "builds_repository": "Builds repository",
+          "package_repository": "Package repository"
+        },
+        "data_description": {
+          "provide_installer": "Off: no sidebar entry, and none of its pages can be opened.",
+          "builds_repository": "The https address of the folder with BUILDS.json. Empty: the original one.",
+          "package_repository": "The https address of the folder with the package index. Empty: the original one."
+        }
+      },
+      "telegram_qr": {
+        "title": "Telegram login by QR code",
+        "description": "Open the page, then in the Telegram app on your phone: Settings > Devices > Link Desktop Device, and scan the code shown there. The page renews the code by itself; this dialog goes on once the code is scanned."
+      },
+      "telegram_password": {
+        "title": "Telegram password",
+        "description": "The account's two-step verification password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach or read it.",
+      "no_channels": "It holds no channels.",
+      "device_or_host": "Choose the ESPHome device or enter an address.",
+      "no_dashboard_user": "The dashboard needs a user to log in as: create one, or choose an existing user that may open the dashboard (none found).",
+      "invalid_auth": "The worker refused the token.",
+      "telegram_login": "Telegram refused the API ID, hash or phone number, or could not be reached.",
+      "https_address": "Enter an https address without a login, ? or #.",
+      "address_too_long": "The address has more than 127 characters.",
+      "telegram_password": "Telegram refused the password.",
+      "dashboard_address": "A path like /lovelace/0, or an address with http:// or https://.",
+      "browser_home_address": "An address with http:// or https://, or about:blank.",
+      "meta_app_secret_needed": "The Meta webhook needs the app secret too."
+    },
+    "abort": {
+      "already_configured": "This is already set up.",
+      "telegram_qr_failed": "The QR login did not complete (not scanned in time, or Telegram refused it)."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Video panel",
+        "description": "One media player for pictures and sound: pictures play through this integration, sound on the panel's own audio player through its actions. The picture's size and turn come from the panel. The ESPHome device's address is {address}.",
+        "data": {
+          "host": "Panel address",
+          "port": "Stream port",
+          "dashboard": "Dashboard shown while nothing plays (Home Assistant's own pages as a path such as /lovelace/0, others as an address)",
+          "dashboard_scheme": "Dashboard color scheme",
+          "fps": "Frames per second",
+          "quality": "JPEG quality (ffmpeg -q:v, 2 best .. 31 smallest)",
+          "tap_to_stop": "A tap on the panel stops playback",
+          "audio_codec": "Sound codec in the stream (auto: what the panel's audio_codec allows)",
+          "sample_rate": "Sample rate (a preferred one where the panel's audio output takes it, else the output's own)",
+          "channels": "Channels (mono: only the source's left or right channel)",
+          "output_entity": "Audio output select",
+          "default_output": "Audio output when the panel comes online",
+          "dashboard_quality": "Dashboard JPEG quality (highest)",
+          "dashboard_fps": "Dashboard pictures per second (0: as many as the panel takes)",
+          "dashboard_keep": "Keep the dashboard's browser page this many minutes after it was last shown (0: close it right away)",
+          "desktop_quality": "Remote desktop JPEG quality (highest)",
+          "desktop_fps": "Remote desktop pictures per second (0: as many as the panel takes)",
+          "browser_app": "Browser: which browser of this host (empty: the first one found)",
+          "browser_home": "Browser: start page",
+          "browser_profile": "Browser: profile folder (empty: one per panel and browser, made when missing)",
+          "browser_keep": "Browser: keep it running this many minutes after the panel left it (0: end it right away)",
+          "ha_sound": "Home Assistant media sound: panel = the panel's own player through this relay, media_player = the panel's speaker media player",
+          "keyboard_source": "Keyboard layouts: xkeyboard-config release archive (URL)",
+          "keyboard_keysyms": "Keyboard layouts: libxkbcommon's xkbcommon-keysyms.h (URL)",
+          "cast_dir": "Screencasts: folder (empty: the media folder's screencasts/)",
+          "meta_verify_token": "Messenger: Meta webhook verify token",
+          "meta_app_secret": "Messenger: Meta app secret",
+          "cast_name": "Screencasts: file name (strftime, {panel} the panel's name)",
+          "cast_format": "Screencasts: format"
+        },
+        "data_description": {
+          "host": "Leave empty to use the ESPHome device's address.",
+          "port": "stream_receiver's `port` (filled in from the panel's status when it reports one).",
+          "output_entity": "An audio_router select on the panel. Empty: the one named \"Audio output\" on its ESPHome device. Its outputs are the player's sound modes.",
+          "default_output": "Empty: the output the panel selects itself (the last one used).",
+          "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
+          "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
+          "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "keyboard_source": "Where the keyboard layouts come from when the panel installs them (Settings > ESPHome Media Relay > Install layouts), for every panel.",
+          "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
+          "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
+        },
+        "menu_options": {
+          "settings": "Settings",
+          "test": "Test the panel"
+        }
+      },
+      "enigma2": {
+        "title": "Enigma2 receiver",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "stream_port": "Streaming port",
+          "bouquet": "Only this bouquet (empty: all)",
+          "audio_output": "Audio output for its channels"
+        },
+        "data_description": {
+          "audio_output": "The panel's audio output these channels play on (on panels that have one of that name), and back to the one before when they stop. Empty: the panel's selected output."
+        }
+      },
+      "init_audio": {
+        "title": "Video panel",
+        "description": "This panel has no audio actions of its own (a media player without `extended_api_services`): its sound plays on the media player chosen here. The picture's size and turn come from the panel. The ESPHome device's address is {address}.",
+        "data": {
+          "host": "Panel address",
+          "port": "Stream port",
+          "dashboard": "Dashboard shown while nothing plays (Home Assistant's own pages as a path such as /lovelace/0, others as an address)",
+          "dashboard_scheme": "Dashboard color scheme",
+          "fps": "Frames per second",
+          "quality": "JPEG quality (ffmpeg -q:v, 2 best .. 31 smallest)",
+          "tap_to_stop": "A tap on the panel stops playback",
+          "audio_codec": "Sound codec in the stream (auto: what the panel's audio_codec allows)",
+          "sample_rate": "Sample rate (a preferred one where the panel's audio output takes it, else the output's own)",
+          "channels": "Channels (mono: only the source's left or right channel)",
+          "audio_entity": "Audio player",
+          "output_entity": "Audio output select",
+          "default_output": "Audio output when the panel comes online",
+          "dashboard_quality": "Dashboard JPEG quality (highest)",
+          "dashboard_fps": "Dashboard pictures per second (0: as many as the panel takes)",
+          "dashboard_keep": "Keep the dashboard's browser page this many minutes after it was last shown (0: close it right away)",
+          "desktop_quality": "Remote desktop JPEG quality (highest)",
+          "desktop_fps": "Remote desktop pictures per second (0: as many as the panel takes)",
+          "browser_app": "Browser: which browser of this host (empty: the first one found)",
+          "browser_home": "Browser: start page",
+          "browser_profile": "Browser: profile folder (empty: one per panel and browser, made when missing)",
+          "browser_keep": "Browser: keep it running this many minutes after the panel left it (0: end it right away)",
+          "keyboard_source": "Keyboard layouts: xkeyboard-config release archive (URL)",
+          "keyboard_keysyms": "Keyboard layouts: libxkbcommon's xkbcommon-keysyms.h (URL)",
+          "cast_dir": "Screencasts: folder (empty: the media folder's screencasts/)",
+          "meta_verify_token": "Messenger: Meta webhook verify token",
+          "meta_app_secret": "Messenger: Meta app secret",
+          "cast_name": "Screencasts: file name (strftime, {panel} the panel's name)",
+          "cast_format": "Screencasts: format"
+        },
+        "data_description": {
+          "host": "Leave empty to use the ESPHome device's address.",
+          "port": "stream_receiver's `port` (filled in from the panel's status when it reports one).",
+          "audio_entity": "Plays sound without pictures, announcements and volume.",
+          "output_entity": "An audio_router select on the panel. Empty: the one named \"Audio output\" on its ESPHome device. Its outputs are the player's sound modes.",
+          "default_output": "Empty: the output the panel selects itself (the last one used).",
+          "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
+          "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
+          "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "keyboard_source": "Where the keyboard layouts come from when the panel installs them (Settings > ESPHome Media Relay > Install layouts), for every panel.",
+          "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
+          "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
+        }
+      },
+      "dashboard_access": {
+        "title": "Dashboard access",
+        "description": "The panel shows a Home Assistant dashboard in a browser that runs inside Home Assistant, and that browser has to log in. With your consent this creates the Home Assistant user \"{user}\": local network only, in the group chosen below, with a long-lived access token that only this integration keeps and gives to that browser. The user is listed under Settings > People > Users, where it can be changed or removed; removing this panel removes it too. Without it, an existing user that may open the dashboard is chosen next.",
+        "data": {
+          "dashboard_access": "Create this user",
+          "dashboard_group": "Its group"
+        },
+        "data_description": {
+          "dashboard_group": "Read-only: sees the dashboard, cannot operate anything. User: can operate what the dashboard offers."
+        }
+      },
+      "m3u": {
+        "title": "M3U / IPTV playlist",
+        "description": "A single entry picks its own output with audio-output=\"<name>\" in its #EXTINF line.",
+        "data": {
+          "audio_output": "Audio output for its channels"
+        },
+        "data_description": {
+          "audio_output": "The panel's audio output these channels play on (on panels that have one of that name), and back to the one before when they stop. Empty: the panel's selected output."
+        }
+      },
+      "test": {
+        "title": "Test the panel",
+        "description": "Pick the tests. Meanwhile the panel shows test pictures and plays a quiet tone, and nothing else plays on it. The dashboard and input tests need Chromium; for the input test, use the panel (touch, keys, mouse) until it ends.",
+        "data": {
+          "tests": "Tests",
+          "thorough": "Thorough (about 2 minutes; otherwise about 30 seconds per test)"
+        }
+      },
+      "test_result": {
+        "title": "Test results",
+        "description": "{report}",
+        "data": {}
+      },
+      "dashboard_user": {
+        "title": "Dashboard user",
+        "description": "An existing Home Assistant user for the dashboard's browser to log in as: only users that may open this dashboard are listed. A long-lived access token of it is made for this panel; removing the panel removes the token, the user stays.",
+        "data": {
+          "dashboard_existing_user": "User"
+        }
+      },
+      "worker": {
+        "title": "Worker",
+        "description": "The worker is {state}.\n\n{report}\n\nPer task: **Auto** gives it to the worker for each panel where the measurements say it does better; **Always on the worker** whenever it is connected; **Always here** never. Anything the worker cannot do, or while it is away, plays here.",
+        "data": {
+          "dashboard": "Dashboards",
+          "video": "Videos and TV",
+          "audio": "Sound for the panels' audio players",
+          "measure": "Measure now"
+        },
+        "data_description": {
+          "measure": "The network from here to the worker and from both to each panel not in use, and how fast each encodes. The panels show nothing else meanwhile.",
+          "audio": "Converted on the worker instead of here; the panel fetches it from the worker."
+        }
+      },
+      "installer": {
+        "title": "P4NOS installer",
+        "description": "Puts the web installer of P4NOS ({site}) on this Home Assistant. Administrators find it in the sidebar. It needs Home Assistant opened over HTTPS, and Chrome or Edge on the computer the board is connected to. Only the page comes from here: the firmware is downloaded from the builds repository, and the board gets its packages from the package repository. Install only from repositories you trust.",
+        "data": {
+          "provide_installer": "Provide the P4NOS installer",
+          "builds_repository": "Builds repository",
+          "package_repository": "Package repository"
+        },
+        "data_description": {
+          "provide_installer": "Off: no sidebar entry, and none of its pages can be opened.",
+          "builds_repository": "The https address of the folder with BUILDS.json. Empty: the original one.",
+          "package_repository": "The https address of the folder with the package index. Empty: the original one."
+        }
+      },
+      "worker_result": {
+        "title": "Measured",
+        "description": "{report}\n\nSubmit to keep the settings."
+      },
+      "telegram": {
+        "title": "Telegram calls",
+        "description": "Messages of the panels' Messenger go through this Telegram account, and its calls when they are switched on here. The panel's web login (web_server auth) lets photos, voice notes and files from the panel go out.",
+        "data": {
+          "sip_gateway": "Telegram calls through Home Assistant",
+          "ring_panel": "Panel that rings",
+          "panel_web_user": "Panel web user",
+          "panel_web_password": "Panel web password"
+        },
+        "data_description": {
+          "sip_gateway": "A Telegram call to the account rings the chosen panel, and the panels can call Telegram users. Also needed for the picture of calls a panel makes with its own Telegram login. For trusted home networks only: a panel is known by its network address alone, so another device in the network could pose as a panel and place a call with its camera picture."
+        }
+      }
+    },
+    "abort": {
+      "nothing_to_change": "A playlist has nothing to change; remove and add it again for another URL.",
+      "tested": "Tested; nothing changed.",
+      "test_failed": "The test failed: {error}",
+      "measure_failed": "Measuring failed: {error}"
+    },
+    "progress": {
+      "testing": "Testing {panel}… The panel shows test pictures meanwhile; for the input test, use the panel.",
+      "measuring": "Measuring {worker}… The panels not in use show nothing else meanwhile."
+    },
+    "error": {
+      "https_address": "Enter an https address without a login, ? or #.",
+      "address_too_long": "The address has more than 127 characters.",
+      "no_dashboard_user":"The dashboard needs a user to log in as: create one, or choose an existing user that may open the dashboard (none found).",
+      "dashboard_address": "A path like /lovelace/0, or an address with http:// or https://.",
+      "browser_home_address": "An address with http:// or https://, or about:blank.",
+      "meta_app_secret_needed": "The Meta webhook needs the app secret too."
+    }
+  },
+  "selector": {
+    "panel": {
+      "options": {
+        "manual": "Another device, or by address"
+      }
+    },
+    "dashboard_group": {
+      "options": {
+        "system-read-only": "Read-only",
+        "system-users": "User"
+      }
+    }
+  },
+  "services": {
+    "benchmark": {
+      "name": "Benchmark the direct stream",
+      "description": "Sends synthetic pictures to a panel as JPEG rectangles (udisp) for every grid and JPEG quality given, and returns what the panel received and drew per step. Needs stream_statistics on the panel. Its pictures stop meanwhile.",
+      "fields": {
+        "entity_id": {
+          "name": "Panel",
+          "description": "The panel's ESPHome Media Relay player."
+        },
+        "grids": {
+          "name": "Grids",
+          "description": "Tiles per side for each step: 1 sends each frame whole, 2 as 2x2 rectangles, and so on."
+        },
+        "qualities": {
+          "name": "JPEG qualities",
+          "description": "The JPEG qualities to try (10-95)."
+        },
+        "seconds": {
+          "name": "Seconds per step",
+          "description": "How long each grid and quality is sent."
+        },
+        "fps": {
+          "name": "Frames per second",
+          "description": "0: as fast as the panel takes them."
+        }
+      }
+    },
+    "messenger_out": {
+      "name": "Messenger out",
+      "description": "A message from a panel's Messenger: Telegram through the account, other channels to script.p4_messenger_out. For administrators and the panels.",
+      "fields": {
+        "channel": {
+          "name": "Channel",
+          "description": "telegram, whatsapp or facebook."
+        },
+        "chat_id": {
+          "name": "Chat",
+          "description": "The chat (Telegram: the user's id)."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "text, photo, voice, audio, video or document."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The text or caption."
+        },
+        "path": {
+          "name": "Path",
+          "description": "The file on the panel's storage."
+        },
+        "panel": {
+          "name": "Panel",
+          "description": "The panel's ESPHome device name."
+        }
+      }
+    }
+  }
+}

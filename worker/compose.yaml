@@ -1,0 +1,14 @@
+# docker compose up -d   (the token from media-relay-worker.env)
+services:
+  media-relay-worker:
+    build: .
+    image: media-relay-worker
+    container_name: media-relay-worker
+    restart: unless-stopped
+    network_mode: host  # it sends to the panels directly, and they fetch sound from it
+    shm_size: 1gb  # Chromium's shared memory
+    env_file: media-relay-worker.env
+    volumes:
+      - media-relay-worker-data:/data
+volumes:
+  media-relay-worker-data:

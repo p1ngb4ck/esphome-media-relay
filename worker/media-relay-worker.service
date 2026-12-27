@@ -1,0 +1,20 @@
+# /etc/systemd/system/media-relay-worker.service -- relay_core in /opt/media-relay-worker, the token in /etc/media-relay-worker.env
+[Unit]
+Description=ESPHome Media Relay worker (Chromium and ffmpeg for the panels)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=media-relay-worker
+Group=media-relay-worker
+WorkingDirectory=/opt/media-relay-worker
+EnvironmentFile=/etc/media-relay-worker.env
+ExecStart=/usr/bin/python3 -m relay_core.worker --port 8765 --data-dir /var/lib/media-relay-worker
+StateDirectory=media-relay-worker
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

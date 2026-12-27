@@ -1,0 +1,27 @@
+Pictures of the boards and panels
+
+All of them were changed: cut out, the background removed, made smaller. On the screens stands the start picture of P4NOS, drawn in.
+
+
+Waveshare, Apache License 2.0 (text: ../esptool-js/LICENSE)
+
+nano.webp            docs/images/esp32-p4-nano.jpg
+wifi6-dev-kit.webp   docs/images/esp32-p4-wifi6-dev-kit.jpg
+module-dev-kit.webp  docs/images/esp32-p4-module-dev-kit.jpg
+wifi6-poe-eth.webp   docs/images/esp32-p4-wifi6-poe-eth.jpg
+                     of https://github.com/waveshareteam/ESP32-P4-Platform
+touch-lcd-7b.webp    docs/images/esp32-p4-wifi6-touch-lcd-7b.jpg
+                     of https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-7B
+
+
+Guition, used with Guition's permission; no licence for others comes with it
+
+jc4880.webp          specification of the JC4880P443C_I_W
+jc1060.webp          specification of the JC1060P470C_I_W_Y
+pcb-black.webp       specification of the JC1060P470C_I_W_Y
+pcb-yellow.webp      specification of the JC1060P470C_I_W
+jc8012.webp          specification of the JC8012P4A1C_I_W
+m3-dev.webp          structure drawing of the JC-ESP32P4-M3-DEV
+
+
+The other boards and displays are drawn by the page, with the logo of P4NOS.

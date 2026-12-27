@@ -1,0 +1,51 @@
+benchmark:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: esphome_media_relay
+          domain: media_player
+    grids:
+      default: [1, 2, 4]
+      selector:
+        object:
+    qualities:
+      default: [50, 70, 85]
+      selector:
+        object:
+    seconds:
+      default: 5
+      selector:
+        number:
+          min: 3
+          max: 60
+          unit_of_measurement: s
+    fps:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 60
+messenger_out:
+  fields:
+    channel:
+      required: true
+      selector:
+        text:
+    chat_id:
+      required: true
+      selector:
+        text:
+    kind:
+      selector:
+        text:
+    text:
+      selector:
+        text:
+    path:
+      selector:
+        text:
+    panel:
+      selector:
+        text:

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P4NOS install</title>
+    <meta name="description" content="Install P4NOS on an ESP32-P4 board from the browser: choose board, display, language and packages, connect over USB and flash. No tools, no YAML, no compiling." />
+    <link rel="canonical" href="https://p4nos.vmzone.de/flasher/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="P4NOS" />
+    <meta property="og:title" content="P4NOS install" />
+    <meta property="og:description" content="Install P4NOS on an ESP32-P4 board from the browser: choose board, display, language and packages, connect over USB and flash." />
+    <meta property="og:url" content="https://p4nos.vmzone.de/flasher/" />
+    <meta property="og:image" content="https://p4nos.vmzone.de/images/p4nos-preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../images/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../images/favicon-16.png" />
+    <link rel="apple-touch-icon" href="../images/apple-touch-icon.png" />
+    <link rel="manifest" href="../manifest.json" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="stylesheet" href="../style.css?v=20261226" />
+    <link rel="stylesheet" href="flasher.css?v=13" />
+    <script type="module" src="flasher.js?v=64"></script>
+  </head>
+  <body class="install">
+    <header class="hero slim">
+      <nav class="top">
+        <a class="brand" href="../" id="nav-brand"><img src="../images/logo-mark.png" alt="" width="30" height="30" />P4NOS</a>
+        <a href="../" id="nav-home">Home</a>
+        <a href="./" aria-current="page" id="nav-install">Install</a>
+        <a href="../docs.html" id="nav-docs">Docs</a>
+        <label class="lang"><select id="lang" aria-label="Language"></select></label>
+      </nav>
+    </header>
+
+    <div class="band" id="band" style="display: none">
+      <nav class="band-card crumbs-band" id="crumbs" aria-label="Installation steps">
+        <ol class="crumbs" id="steps"></ol>
+        <div class="step-progress"><div class="track"><div class="fill" id="step-fill"></div></div><span id="step-count"></span></div>
+      </nav>
+    </div>
+
+    <main class="install flasher alone">
+      <div class="panel">
+        <aside class="alpha c6" id="source" style="display: none"></aside>
+        <section class="step active" id="alpha"></section>
+        <section class="step active" id="step" aria-labelledby="step-title" style="display: none">
+          <div class="step-head">
+            <h3 class="step-title" id="step-title"></h3>
+            <label class="toggle expert-switch" id="expert-switch" hidden title="Shows the options only experts need"><input type="checkbox" id="expert" /><span class="track"></span><span id="expert-title">Expert</span></label>
+          </div>
+          <p class="step-lead" id="step-lead"></p>
+          <div id="page"></div>
+        </section>
+
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <div class="logbar" id="logbar" style="display: none">
+          <details id="logbox" class="log" open>
+            <summary id="log-title">Log</summary>
+            <pre id="log"></pre>
+          </details>
+        </div>
+
+        <div class="foot" id="foot" style="display: none">
+          <button id="back" class="ghost" type="button">Back</button>
+          <button id="next" type="button">Next</button>
+        </div>
+      </div>
+
+      <aside class="band-card summary-card" id="summary" aria-live="polite" style="display: none">
+        <div class="art" id="art" aria-hidden="true"></div>
+        <div class="summary">
+          <h2 id="sum-title">Choose your board</h2>
+          <p class="sub" id="sum-sub">The summary of your installation builds up here.</p>
+          <div class="symbols" id="sum-symbols"></div>
+          <p class="actions settings-file">
+            <button id="load" class="small-button ghost" type="button">Load settings</button>
+            <button id="save" class="small-button ghost" type="button">Save settings</button>
+          </p>
+          <input id="load-file" type="file" accept=".improv,.txt" hidden />
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

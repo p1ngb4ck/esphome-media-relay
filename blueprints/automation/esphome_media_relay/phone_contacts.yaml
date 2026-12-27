@@ -1,0 +1,77 @@
+blueprint:
+  name: "P4NOS: phone contacts from VoIP Stack"
+  description: >-
+    Sends the contacts of VoIP Stack to the Phone app of a P4NOS panel, at once when the shared contacts change and
+    once a day. The list replaces the contacts on the panel. A panel keeps 24 contacts.
+  domain: automation
+  source_url: https://github.com/p1ngb4ck/esphome-media-relay/blob/main/blueprints/automation/esphome_media_relay/phone_contacts.yaml
+  homeassistant:
+    min_version: 2025.8.0
+  input:
+    panel:
+      name: Panel
+      description: The panel's name as in its network address, for example p4-panel for p4-panel.local.
+      selector:
+        text:
+    only_shared:
+      name: Only shared contacts
+      description: Off sends every contact, also those VoIP Stack uses for caller names only.
+      default: true
+      selector:
+        boolean:
+    daily_at:
+      name: Daily at
+      default: "04:00:00"
+      selector:
+        time:
+    phonebook:
+      name: Phonebook sensor
+      default: sensor.voip_phonebook
+      selector:
+        entity:
+          filter:
+            domain: sensor
+
+mode: queued
+max: 2
+
+triggers:
+  - trigger: state
+    entity_id: !input phonebook
+  - trigger: time
+    at: !input daily_at
+
+variables:
+  panel: !input panel
+  only_shared: !input only_shared
+
+actions:
+  - action: voip_stack.export_phonebook
+    data:
+      include_contacts: true
+    response_variable: book
+  - variables:
+      entries: >-
+        {% set found = namespace(rows=[]) %}
+        {% for contact in book.contacts | default([]) | sort(attribute='name')
+           if contact.enabled and (contact.shared or not only_shared) %}
+          {% set numbers = (contact.numbers | selectattr('preferred') | list)
+                         + (contact.numbers | selectattr('label', 'eq', 'cell') | list)
+                         + (contact.numbers | list) %}
+          {% set name = contact.name or contact.organization %}
+          {% if numbers %}
+            {% set target = numbers[0].raw | regex_replace('[^0-9*#+]', '') %}
+          {% else %}
+            {% set target = contact.sip_uris | first | default('') %}
+          {% endif %}
+          {% if name and target %}
+            {% set found.rows = found.rows + [{'name': name, 'uri': target}] %}
+          {% endif %}
+        {% endfor %}
+        {{ found.rows[:24] }}
+  - condition: template
+    value_template: "{{ entries | count > 0 }}"
+  - action: "esphome.{{ panel | trim | lower | replace('.local', '') | replace('-', '_') }}_sip_phone_set_contacts"
+    data:
+      names: "{{ entries | map(attribute='name') | list }}"
+      uris: "{{ entries | map(attribute='uri') | list }}"

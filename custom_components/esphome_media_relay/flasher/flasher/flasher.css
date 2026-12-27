@@ -1,0 +1,869 @@
+nav.top {
+  position: relative;
+}
+
+nav.top .lang {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+}
+
+nav.top .lang select {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+nav.top .lang option {
+  color: #111;
+}
+
+main.install.alone {
+  grid-template-columns: minmax(0, 60rem);
+  justify-content: center;
+}
+
+.flasher .cards.pictured {
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+}
+
+.flasher .board.pictured {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+.flasher .board .pic {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 176px;
+  padding: 14px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: radial-gradient(120% 120% at 50% 20%, #f4f7fd, #d3dcee);
+}
+
+.flasher .board .pic > img {
+  width: auto;
+  height: auto;
+  max-width: 88%;
+  max-height: 100%;
+  filter: drop-shadow(0 7px 9px rgba(16, 28, 60, 0.38));
+}
+
+.flasher .board .pic > img.circuit {
+  position: absolute;
+  inset-inline-end: 10px;
+  bottom: 10px;
+  width: 64px;
+  height: 64px;
+  max-width: none;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: drop-shadow(0 3px 5px rgba(16, 28, 60, 0.4));
+}
+
+.flasher .board .shape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 7px solid #17181c;
+  border-radius: 8px;
+  background: linear-gradient(#162654, #0a1028);
+  filter: drop-shadow(0 7px 9px rgba(16, 28, 60, 0.38));
+}
+
+.flasher .board .shape.round {
+  border-radius: 50%;
+}
+
+.flasher .board .shape img {
+  width: 44%;
+  max-width: 38px;
+  height: auto;
+}
+
+.flasher .board.pictured .vendor {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.flasher .board.pictured strong {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.flasher .board.pictured small {
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.flasher .board.pictured .more {
+  margin-top: -6px;
+  font-size: 14.5px;
+}
+
+.flasher .board.pictured .tags {
+  margin-top: auto;
+}
+
+.flasher .credits {
+  margin-top: 34px;
+  font-size: 13px;
+}
+
+.flasher .row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 22rem) minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: center;
+  max-width: 62rem;
+  margin: 8px 0;
+  font-size: 0.94rem;
+}
+
+.flasher .row input,
+.flasher .row select {
+  margin-left: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.flasher .row:has(.secret-tools) {
+  grid-template-columns: minmax(10rem, 22rem) minmax(0, 1fr) auto;
+}
+
+.flasher .row.path-row {
+  grid-template-columns: minmax(10rem, 22rem) minmax(9rem, 14rem) minmax(0, 1fr);
+}
+
+.flasher .secret-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.flasher #page > h4.sub-title:first-child,
+.flasher details.opt > .body > h4.sub-title:first-child {
+  margin-top: 10px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.flasher details.opt h4.sub-title {
+  margin: 18px 0 4px;
+  padding-top: 14px;
+  font-size: 1rem;
+}
+
+.flasher #page > .explain + h4.sub-title,
+.flasher #page > .muted + h4.sub-title {
+  margin-top: 22px;
+}
+
+.flasher .slot h3 .actions {
+  gap: 6px;
+}
+
+.flasher .slot .row {
+  margin: 6px 0;
+}
+
+.flasher #page > .small-button,
+.flasher .gen {
+  margin: 4px 0 10px;
+}
+
+.flasher #page > .module {
+  margin-top: 6px;
+}
+
+.flasher #page > .actions {
+  margin: 18px 0 4px;
+}
+
+.flasher .toggle.safe {
+  margin-left: 27px;
+  padding: 3px 10px 3px 3px;
+  gap: 8px;
+  font-size: 12.5px;
+  box-shadow: none;
+  background: var(--bg-2);
+}
+
+.flasher .toggle.safe .track {
+  width: 34px;
+  height: 20px;
+}
+
+.flasher .toggle.safe .track::after {
+  width: 14px;
+  height: 14px;
+}
+
+.flasher .toggle.safe input:checked + .track::after {
+  transform: translateX(14px);
+}
+
+.flasher .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 14px;
+}
+
+.flasher .tile {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.flasher .tile.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.flasher .tile.wide {
+  grid-column: 1 / -1;
+}
+
+.flasher .tile.off {
+  opacity: 0.55;
+}
+
+.flasher .tile.fixed {
+  padding: 2px 0;
+  border: 0;
+  color: var(--ok);
+}
+
+.flasher .tile small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.flasher .tile .thead {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.flasher .tile .thead > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.flasher .tile .opts {
+  margin: 8px 0 2px 24px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.flasher .tile .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 0.94rem;
+}
+
+.flasher .tile .line .ft {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.flasher .tile .line .toggle.safe {
+  margin-left: 0;
+}
+
+.flasher .step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flasher .step-head .expert-switch[hidden] {
+  display: none;
+}
+
+.flasher .info-box {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 4px 0 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
+.flasher .info-box .info-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-style: italic;
+}
+
+.flasher .info-box strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.flasher .info-box ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flasher .info-box li {
+  position: relative;
+  padding-left: 22px;
+}
+
+.flasher .info-box li::before {
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+}
+
+.flasher .info-box li.ok::before {
+  content: "\2713";
+  color: var(--ok);
+}
+
+.flasher .info-box li.no::before {
+  content: "\2715";
+  color: var(--err);
+}
+
+.flasher .info-box li.tip {
+  color: var(--muted);
+}
+
+.flasher .info-box li.tip::before {
+  content: "\2022";
+}
+
+.flasher .pkg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+
+.flasher .pkg-toolbar input[type="search"] {
+  flex: 1;
+  min-width: 14rem;
+  margin: 0;
+}
+
+.flasher .pkg-toolbar .ft {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.94rem;
+  white-space: nowrap;
+}
+
+.flasher .pkg-browser {
+  margin: 6px 0 8px;
+}
+
+.flasher .pkg-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-2);
+}
+
+.flasher .pkg-nav input[type="search"] {
+  flex: 1 1 9rem;
+  order: 9;
+  min-width: 8rem;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.flasher .pkg-nav hr {
+  display: none;
+}
+
+.flasher .pkg-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.flasher .pkg-cat:hover {
+  background: var(--card);
+}
+
+.flasher .pkg-cat.current {
+  background: var(--card);
+  box-shadow: var(--sh-1);
+  font-weight: 600;
+}
+
+.flasher .pkg-cat .count {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flasher .pkg-cat .count.some {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.flasher .pkg-reset {
+  order: 10;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.flasher .pkg-reset:hover {
+  text-decoration: underline;
+}
+
+.flasher .pkg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 6px;
+}
+
+.flasher .pkg-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 6px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.flasher .pkg-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.flasher .pkg-card.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.flasher .pkg-card.off {
+  opacity: 0.5;
+}
+
+.flasher .pkg-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 10px;
+  cursor: pointer;
+}
+
+.flasher .pkg-card.off .pkg-main {
+  cursor: default;
+}
+
+.flasher .pkg-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.flasher .pkg-text strong {
+  overflow: hidden;
+  font-size: 0.93rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flasher .toggle.pkg-switch {
+  flex: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.flasher .toggle.pkg-switch .track {
+  width: 34px;
+  height: 20px;
+}
+
+.flasher .toggle.pkg-switch .track::after {
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+}
+
+.flasher .toggle.pkg-switch input:checked + .track::after {
+  transform: translateX(14px);
+}
+
+.flasher .pkg-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flasher .pkg-meta.rec {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.flasher .pkg-set svg {
+  width: 16px;
+  height: 16px;
+}
+
+.flasher .pkg-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.flasher .pkg-set.ok {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--fg);
+}
+
+.flasher .pkg-set.warn {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn);
+}
+
+.flasher .pkg-cat,
+.flasher .pkg-reset,
+.flasher .pkg-set {
+  min-height: 0;
+  transform: none;
+}
+
+.flasher .chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.flasher .chip.ok {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+
+.flasher .chip.warn {
+  background: color-mix(in srgb, var(--warn) 20%, transparent);
+  color: var(--warn);
+}
+
+.flasher .pkg-empty {
+  margin: 18px 0;
+  color: var(--muted);
+}
+
+dialog.pkg-dialog {
+  width: min(44rem, 94vw);
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: var(--sh-3);
+}
+
+dialog.pkg-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.pkg-dialog::backdrop {
+  background: rgba(10, 20, 40, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+dialog.pkg-dialog header,
+dialog.pkg-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+dialog.pkg-dialog header {
+  border-bottom: 1px solid var(--line);
+}
+
+dialog.pkg-dialog header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+dialog.pkg-dialog footer {
+  border-top: 1px solid var(--line);
+}
+
+dialog.pkg-dialog .pkg-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-2);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+dialog.pkg-dialog .pkg-dialog-body {
+  overflow: auto;
+  padding: 8px 20px 14px;
+}
+
+dialog.pkg-dialog .row {
+  grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr);
+}
+
+dialog.pkg-dialog .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+dialog.pkg-dialog .toggle.safe {
+  margin-left: 0;
+}
+
+.flasher .phases {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.flasher .phase {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) minmax(6rem, 12rem);
+  gap: 14px;
+  align-items: center;
+  margin: 10px 0;
+  font-size: 0.94rem;
+}
+
+.flasher .phase .track {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  box-shadow: inset 0 1px 3px rgba(16, 32, 64, 0.12);
+  overflow: hidden;
+}
+
+.flasher .phase .fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 12px rgba(20, 184, 166, 0.5);
+  transition: width 0.2s;
+}
+
+.flasher .phase.wait {
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr);
+  min-height: 22px;
+}
+
+.flasher .phase.wait .state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.flasher .phase .spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--bg-2);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(16, 32, 64, 0.06);
+}
+
+.flasher .phase.running .spinner {
+  border-color: var(--bg-2);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent-2);
+  box-shadow: none;
+  animation: phase-spin 0.9s linear infinite;
+}
+
+.flasher .phase.running .text {
+  color: inherit;
+  font-weight: 600;
+}
+
+.flasher .phase.done .spinner,
+.flasher .phase.failed .spinner {
+  position: relative;
+  border: 0;
+  background: var(--ok);
+  box-shadow: none;
+}
+
+.flasher .phase.failed .spinner {
+  background: var(--err);
+}
+
+.flasher .phase.done .spinner::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 4px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.flasher .phase.failed .spinner::after {
+  content: "!";
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font: 700 13px/20px system-ui, sans-serif;
+  text-align: center;
+}
+
+@keyframes phase-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.flasher .phase .text {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flasher .summary .settings-file {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 760px) {
+  .flasher .row,
+  .flasher .phase {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .flasher .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flasher .pkg-nav {
+    position: static;
+  }
+
+  .flasher .tile .opts {
+    margin-left: 0;
+  }
+}
