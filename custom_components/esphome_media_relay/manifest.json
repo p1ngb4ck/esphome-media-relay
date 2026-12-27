@@ -15,14 +15,14 @@
     "frontend",
     "http",
     "media_source",
-    "panel_custom"
+    "panel_custom",
+    "tts"
   ],
   "documentation": "https://github.com/p1ngb4ck/esphome-media-relay",
   "integration_type": "hub",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/p1ngb4ck/esphome-media-relay/issues",
   "requirements": [
-    "mutagen>=1.45",
     "py-tgcalls==3.0.0",
     "pyrogrammod==2.4.1",
     "segno>=1.5"

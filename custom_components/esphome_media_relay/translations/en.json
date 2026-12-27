@@ -81,9 +81,9 @@
           "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
           "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
           "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
-          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: a folder per panel and browser under esphome_media_relay/browser in Home Assistant's configuration folder, made the first time (docs/browser-profile.md). On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
           "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
-          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: as callback URL enter Home Assistant's external address followed by /api/esphome_media_relay/meta_webhook, with this verify token; incoming messages go to the panel's messenger_webhook action.",
           "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
           "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
         }
@@ -140,9 +140,9 @@
           "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
           "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
           "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
-          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: a folder per panel and browser under esphome_media_relay/browser in Home Assistant's configuration folder, made the first time (docs/browser-profile.md). On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
           "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
-          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: as callback URL enter Home Assistant's external address followed by /api/esphome_media_relay/meta_webhook, with this verify token; incoming messages go to the panel's messenger_webhook action.",
           "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
           "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
         }
@@ -276,10 +276,10 @@
           "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
           "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
           "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
-          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: a folder per panel and browser under esphome_media_relay/browser in Home Assistant's configuration folder, made the first time (docs/browser-profile.md). On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
           "keyboard_source": "Where the keyboard layouts come from when the panel installs them (Settings > ESPHome Media Relay > Install layouts), for every panel.",
           "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
-          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: as callback URL enter Home Assistant's external address followed by /api/esphome_media_relay/meta_webhook, with this verify token; incoming messages go to the panel's messenger_webhook action.",
           "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
           "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
         },
@@ -344,10 +344,10 @@
           "dashboard_scheme": "Light or dark for the dashboard's page (pages that follow the browser's color scheme, as Home Assistant's do). The panel's own: its \"Dashboard theme\" select (an ESPHome select with options Light and Dark), followed whenever it changes.",
           "dashboard_quality": "The stills of the dashboard go to the panel at this JPEG quality, lower when one would be too large for it.",
           "desktop_quality": "A remote desktop (VNC, SPICE) goes to the panel as whole pictures at this JPEG quality, lower when one would be too large for it.",
-          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: <config>/esphome_media_relay/browser/<panel>/<browser>, made the first time (docs/browser-profile.md). One folder per panel. On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
+          "browser_profile": "The panel's Browser (its connection on the panel's Remote-Desktop page) runs this host's browser in a VNC server of its own. Its logins, cookies and bookmarks are kept in this folder. Empty: a folder per panel and browser under esphome_media_relay/browser in Home Assistant's configuration folder, made the first time (docs/browser-profile.md). On Home Assistant OS and Container the browser runs without rights of its own and opens no local files. Elsewhere it runs as Home Assistant's user: whoever uses the panel's Browser can open the files that user can read.",
           "keyboard_source": "Where the keyboard layouts come from when the panel installs them (Settings > ESPHome Media Relay > Install layouts), for every panel.",
           "cast_dir": "Where the panel's screencasts sent to ESPHome Media Relay are saved (screen_capture with relay: true, target relay or both).",
-          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: callback URL <Home Assistant external URL>/api/esphome_media_relay/meta_webhook, this verify token; incoming messages go to the panel's messenger_webhook action.",
+          "meta_verify_token": "WhatsApp Cloud API / Messenger Platform webhook: as callback URL enter Home Assistant's external address followed by /api/esphome_media_relay/meta_webhook, with this verify token; incoming messages go to the panel's messenger_webhook action.",
           "meta_app_secret": "The Meta app's secret: webhook calls without its X-Hub-Signature-256 are refused. Needed with the verify token.",
           "cast_format": "Matroska and AVI keep the panel's JPEG pictures and PCM sound as they come; MP4 makes them into H.264 and AAC (ffmpeg, takes CPU)."
         }
@@ -365,7 +365,7 @@
       },
       "m3u": {
         "title": "M3U / IPTV playlist",
-        "description": "A single entry picks its own output with audio-output=\"<name>\" in its #EXTINF line.",
+        "description": "A single entry picks its own output with audio-output=\"NAME\" in its #EXTINF line.",
         "data": {
           "audio_output": "Audio output for its channels"
         },
