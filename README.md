@@ -14,9 +14,13 @@ touch panels. It is made for panels with [P4NOS](https://p4nos.vmzone.de) and wo
 
 ## Install
 
-1. In HACS open the menu at the top right → **Custom repositories**. Add `https://github.com/p1ngb4ck/esphome-media-relay` with the type
-   **Integration**.
-2. Install **ESPHome Media Relay** from the list and restart Home Assistant.
+1. Open the repository in [HACS](https://hacs.xyz) with this button:
+
+   [![Open this repository in HACS on your Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=p1ngb4ck&repository=esphome-media-relay&category=integration)
+
+   Or by hand: in HACS open the menu at the top right → **Custom repositories** and add
+   `https://github.com/p1ngb4ck/esphome-media-relay` with the type **Integration**.
+2. Download **ESPHome Media Relay** there and restart Home Assistant.
 3. Settings → Devices & services → **Add integration** → **ESPHome Media Relay** → **Video panel**, then pick your panel.
 
 Without HACS: copy `custom_components/esphome_media_relay` into `<config>/custom_components/` and restart Home Assistant.
