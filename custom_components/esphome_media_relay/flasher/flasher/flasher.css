@@ -39,6 +39,112 @@ main.install.alone {
   padding: 14px;
 }
 
+.flasher .cards.ways {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+.flasher .ways .board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+}
+
+.flasher .ways .board > i {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.flasher .ways .board > i svg {
+  width: 30px;
+  height: 30px;
+}
+
+.flasher .ways .board strong {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.flasher .ways .board small {
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+
+.flasher .ways .board .tags {
+  margin-top: auto;
+}
+
+.flasher .way-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 0.94rem;
+}
+
+.flasher .way-line b {
+  display: block;
+}
+
+.flasher .find {
+  margin: 10px 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--bg-2);
+  font-size: 0.96rem;
+}
+
+.flasher .find code,
+.flasher .use code {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.flasher .use {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 14px;
+  margin: 10px 0;
+}
+
+.flasher .use > div {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.flasher .use h5 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.flasher .use ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.flasher #page > .status {
+  overflow-wrap: anywhere;
+}
+
 .flasher .board .pic {
   position: relative;
   display: flex;
@@ -72,25 +178,32 @@ main.install.alone {
   filter: drop-shadow(0 3px 5px rgba(16, 28, 60, 0.4));
 }
 
-.flasher .board .shape {
+.summary-card .art {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  border: 7px solid #17181c;
-  border-radius: 8px;
-  background: linear-gradient(#162654, #0a1028);
-  filter: drop-shadow(0 7px 9px rgba(16, 28, 60, 0.38));
+  gap: 14px;
+  height: 170px;
 }
 
-.flasher .board .shape.round {
-  border-radius: 50%;
+.summary-card .art:empty {
+  display: none;
 }
 
-.flasher .board .shape img {
-  width: 44%;
-  max-width: 38px;
+.summary-card .art img {
+  width: auto;
   height: auto;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  flex: 0 1 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(8, 20, 46, 0.28));
+}
+
+.summary-card .art img + img,
+.summary-card .art img:has(+ img) {
+  max-width: calc(50% - 7px);
 }
 
 .flasher .board.pictured .vendor {
@@ -118,6 +231,13 @@ main.install.alone {
 
 .flasher .board.pictured .tags {
   margin-top: auto;
+}
+
+.flasher .board .version {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
 
 .flasher .credits {
@@ -494,6 +614,51 @@ main.install.alone {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
   gap: 6px;
+}
+
+.flasher .pkg-cards.base {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+
+.flasher .pkg-deps {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0 18px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.flasher .pkg-deps .pkg-deps {
+  margin-top: 0;
+}
+
+.flasher .usb-ports {
+  margin: 10px 0 12px;
+}
+
+.flasher .usb-ports h4.sub-title,
+.flasher details.opt .usb-ports h4.sub-title {
+  margin: 10px 0 6px;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.95rem;
+}
+
+.flasher .usb-ports .cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 10px;
+}
+
+.flasher .usb-ports .board {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 12px 14px;
+}
+
+.flasher .usb-ports .board small {
+  line-height: 1.4;
 }
 
 .flasher .pkg-card {

@@ -1,27 +1,153 @@
-Pictures of the boards and panels
+Pictures of the boards and displays
 
-All of them were changed: cut out, the background removed, made smaller. On the screens stands the start picture of P4NOS, drawn in.
+Real photos of these models: the makers' own, and photos by users where it says so. They were cut out of their background and made smaller; where it says so,
+they were also straightened and their light and colour adjusted. Nothing was drawn on a device or its screen. Product names belong to their makers.
 
 
-Waveshare, Apache License 2.0 (text: ../esptool-js/LICENSE)
+Waveshare, Apache License 2.0 (text: https://www.apache.org/licenses/LICENSE-2.0)
 
-nano.webp            docs/images/esp32-p4-nano.jpg
-wifi6-dev-kit.webp   docs/images/esp32-p4-wifi6-dev-kit.jpg
-module-dev-kit.webp  docs/images/esp32-p4-module-dev-kit.jpg
-wifi6-poe-eth.webp   docs/images/esp32-p4-wifi6-poe-eth.jpg
-                     of https://github.com/waveshareteam/ESP32-P4-Platform
-touch-lcd-7b.webp    docs/images/esp32-p4-wifi6-touch-lcd-7b.jpg
-                     of https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-7B
+nano.webp                  docs/images/esp32-p4-nano.jpg
+wifi6-dev-kit.webp         docs/images/esp32-p4-wifi6-dev-kit.jpg
+module-dev-kit.webp        docs/images/esp32-p4-module-dev-kit.jpg
+wifi6-poe-eth.webp         docs/images/esp32-p4-wifi6-poe-eth.jpg
+p4-eth.webp                docs/images/esp32-p4-eth.jpg
+p4-pico.webp               docs/images/esp32-p4-pico.jpg
+p4-wifi6.webp              docs/images/esp32-p4-wifi6.jpg
+p4-core-dev-kit.webp       docs/images/esp32-p4-core-dev-kit.jpg
+                           of https://github.com/waveshareteam/ESP32-P4-Platform
+touch-lcd-7b-front.webp    docs/images/esp32-p4-wifi6-touch-lcd-7b.jpg
+                           of https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-7B
 
 
 Guition, used with Guition's permission; no licence for others comes with it
 
-jc4880.webp          specification of the JC4880P443C_I_W
-jc1060.webp          specification of the JC1060P470C_I_W_Y
-pcb-black.webp       specification of the JC1060P470C_I_W_Y
-pcb-yellow.webp      specification of the JC1060P470C_I_W
-jc8012.webp          specification of the JC8012P4A1C_I_W
-m3-dev.webp          structure drawing of the JC-ESP32P4-M3-DEV
+jc4880-front.webp          specification of the JC4880P443C_I_W
+jc1060-w-front.webp        specification of the JC1060P470C_I_W
+jc1060-wy-front.webp       specification of the JC1060P470C_I_W_Y
+pcb-black.webp             specification of the JC1060P470C_I_W_Y
+pcb-yellow.webp            specification of the JC1060P470C_I_W
+jc8012-front.webp          structure drawing of the JC8012P4A1C_I_W_Y
+m3-dev.webp                structure drawing of the JC-ESP32P4-M3-DEV
 
 
-The other boards and displays are drawn by the page, with the logo of P4NOS.
+Raspberry Pi Ltd, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); this cut-out is under the same licence
+
+rpi-7inch-v1.webp          documentation/asciidoc/accessories/display/images/display.png
+                           of https://github.com/raspberrypi/documentation
+
+
+Espressif Systems, documentation of https://github.com/espressif/esp-dev-kits, CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/); these cut-outs are under the same licence
+
+function-ev-board.webp     https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/_images/esp32-p4-function-ev-board-isometric_v1.5.2.png
+p4x-function-ev-board.webp https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/_images/esp32-p4x-function-ev-board-isometric_v1.6.png
+
+
+VIEWE, Apache License 2.0 (text: https://www.apache.org/licenses/LICENSE-2.0)
+
+viewe-esp32-p4-pi.webp     image/ESP32-p4-pi.png (front half) of https://github.com/VIEWESMART/ESP32-P4-Pi
+
+
+Adafruit Industries, Creative Commons Attribution/Share-Alike (README of the PCB repo); this cut-out is under the same licence
+
+metro-esp32-p4-hydra.webp  assets/6536.jpg of https://github.com/adafruit/Adafruit-Metro-ESP32-P4-Hydra-PCB
+
+
+OSPTEK, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+osptek-am200mt460460fls2.webp
+                           versions/AM200MT460460FLS2/images/PNG-3.png
+                           of https://github.com/osptek/display-amoled-2inch-460x460
+
+
+Seeed Studio, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/, statement: https://wiki.seeedstudio.com/License/); this cut-out is under the same licence
+
+reterminal-d1001.webp      https://files.seeedstudio.com/wiki/reTerminal_d10xx/1-reTeriminal-D1001.jpg
+
+
+Waveshare, Apache License 2.0 (text: https://www.apache.org/licenses/LICENSE-2.0); cut out of one picture of the three boards
+
+touch-lcd-7-free.webp      docs/images/ESP32-P4-WIFI6-Touch-LCD-X.jpg
+touch-lcd-8-free.webp      docs/images/ESP32-P4-WIFI6-Touch-LCD-X.jpg
+touch-lcd-10.1-free.webp   docs/images/ESP32-P4-WIFI6-Touch-LCD-X.jpg
+                           of https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-X
+
+
+Raspberry Pi Ltd, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); these cut-outs are under the same licence
+
+rpi-7inch-v2-free.webp     documentation/asciidoc/accessories/touch-display-2/images/touch-display-2-hero.jpg
+                           of https://github.com/raspberrypi/documentation
+
+
+Olimex, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); this cut-out is under the same licence
+
+olimex-esp32-p4-devkit-free.webp
+                           DOCUMENTS/ESP32-P4-DevKit-1.jpg of https://github.com/OLIMEX/ESP32-P4-DevKit
+
+
+LilyGO (Shenzhen Xin Yuan Electronic Technology Co., Ltd.), GPL-3.0 (text: https://www.gnu.org/licenses/gpl-3.0.txt); these cut-outs are changed versions under
+the same licence, the originals are at the addresses below
+
+t-display-p4-amoled-free.webp
+                           image/3.jpg of https://github.com/Xinyuan-LilyGO/T-Display-P4
+t-display-p4-tft-free.webp image/7.jpg of https://github.com/Xinyuan-LilyGO/T-Display-P4
+
+
+Photos by users, MIT License (text at the end of this file), Copyright (c) 2025 Yasir K. Qureshi; cut out, straightened, light and colour
+adjusted, made smaller; rpi-5inch-v2 and firebeetle-2-esp32-p4 only cropped, made lighter and smaller
+
+rpi-5inch-v2-free.webp     pictures/10.jpg
+luckfox-5inch-dsi-touchscreen-free.webp
+                           pictures/01.jpg
+er-tft050-10-free.webp     pictures/09.jpg
+er-tftv050a3-1-free.webp   pictures/14_buydisplay.jpg (photo by Aleksandr Reshetniak)
+elecrow-dsi05379i-free.webp
+                           pictures/13_Nobby.jpg
+firebeetle-2-esp32-p4-free.webp
+                           pictures/11.jpg
+                           of https://github.com/embenix/ESP32-P4-DSI-Support-Hub
+
+
+Photo by a user, MIT License (text at the end of this file), Copyright (c) 2026 Jason Wen; cut out, straightened, light and colour adjusted,
+made smaller
+
+tab5-free.webp             readme/ui4.jpg of https://github.com/Jasionf/M5Stack-Tab5
+
+
+Photo by a user, MIT License (text at the end of this file), Copyright (c) 2025 Project Contributors, Copyright (c) 2025 Shenzhen Xinzhi Future Technology
+Co., Ltd.; cut out, straightened, light and colour adjusted, made smaller. It shows the display of Espressif's ESP32-P4-Function-EV-Board kit, whose user
+guide links the specification of the AML070JGI50-07403L; the photo's page does not name the model itself.
+
+aml070jgi50-07403l-free.webp
+                           PPT/output/image/传感器界面.jpg of https://github.com/linxi27667/xiaozhi_p4
+
+
+Photo by a user, Mukesh Sankhla, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); cut out of its printed frame, straightened, light and colour of
+the edge adjusted, made smaller
+
+dfr0550-free.webp          picture of "Touch Cam - A Raspberry Pi Camera", https://community.dfrobot.com/makelog-313385.html
+
+
+Photo by a user, MIT License (text at the end of this file), Copyright (c) 2026 Matthias Einig and contributors; straightened and made smaller
+
+ws-10.1-dsi-touch-a-free.webp
+                           docs/build/images/stadionuhr-running-front.jpg of https://github.com/matthiaseinig/digital-annax-scoreboard
+
+
+Photo by a user, PetabyteBrain, GPL-3.0 (text: https://www.gnu.org/licenses/gpl-3.0.txt); this cut-out (straightened, light and colour
+adjusted, 2027-01-01) is a changed version under the same licence
+
+ws-4.3-dsi-free.webp       images/BlackBerryPi-All-Pieces.png of https://github.com/PetabyteBrain/BlackberryPi
+
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

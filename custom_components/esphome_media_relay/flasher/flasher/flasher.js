@@ -1,11 +1,9 @@
 import { ESPLoader, Transport, UsbJtagSerialReset } from "./esptool-js/bundle.js?v=0.7.1";
-import { BUILDS_REPO, BUILDS_LIST, BUILD_INFO, FIRMWARE, FACTORY, TABLE, APP_MAGIC, MANIFEST, PACKAGES, TREE, HEADER_BYTES, buildInfo, listingOf, sha256Hex, effectiveRanges, buildsFor, rangeText, PACKAGE_GROUPS, hardwareNeeds, audioRules } from "./builds.js?v=20261225";
+import { BUILDS_REPO, BUILDS_LIST, BUILD_INFO, FIRMWARE, FACTORY, TABLE, APP_MAGIC, MANIFEST, PACKAGES, TREE, HEADER_BYTES, buildInfo, listingOf, sha256Hex, effectiveRanges, buildsFor, rangeText, PACKAGE_GROUPS, hardwareNeeds, audioRules, updateFileOf } from "./builds.js?v=20261231";
 
 const DATA = "data/";
 const CONFIG = "config.json";
 const PICTURES = "boards/";
-const LOGO = "../images/logo-mark.png";
-const DRAWN_SCALE = 1.15;
 const REPO_NAME_MAX = 23;
 const REPO_URL_MAX = 127;
 const ESPRESSIF_USB_VID = 0x303a;
@@ -42,12 +40,24 @@ const DOWNLOAD_FOLDER = "download_folder";
 const NETWORK = "network";
 const ROTATIONS = ["0", "90", "180", "270"];
 const BOOT_UP = "setup() finished successfully";
+const C6_PROGRESS = /Coprocessor update (\d+) %/;
 const BOOT_FAIL = /Guru Meditation|abort\(\) was called|crashed while starting|rst:0x|ESP-ROM:/;
 const BOARD_I2C = { i2c_bus_a: "i2c_a_", i2c_bus_b: "i2c_b_" };
 const BOARD_UARTS = { uart_a: "uart_a_", uart_b: "uart_b_" };
 const LOG_UARTS = { UART0: 0, UART1: 1, USB_SERIAL_JTAG: 16 };
 const USB_FS_PINS = { "24_25": 0, "26_27": 1, NONE: 2 };
 const USB_FS_PINS_BUILD = "24_25";
+const USB_FS_KEY = "usb_fs_pins";
+const USB_FS_GPIOS = { "24_25": [24, 25], "26_27": [26, 27], NONE: [] };
+const USB_FULL_SPEED_ONLY = ".full_speed_only";
+const USB_HOST = "usb_host";
+const GAMEPAD_UI_PREFIX = "gamepad_";
+const EXPANDER_PREFIX = "ioexp_";
+const EXPANDER_PIN = /^(ioexp_\w+):(\d+)$/;
+const EXPANDER_LEVELS = "io_expander.0.levels";
+const ANY_PIN_MARK = "*";
+const NVS_ERASE_RPC = 0x8e;
+const UPDATE_COMMAND = "firmware_update_file";
 const NVS_PAGE = 4096;
 const NVS_ENTRIES = 126;
 const NVS_U8 = 0x01;
@@ -64,6 +74,8 @@ const PATH_OPTION = /(^|[._])(dir|directory|folder|file|path)$/;
 const FEATURES_PATH = ".sel";
 const SD_STORAGE = "sd_storage";
 const CSI_CAMERA = "csi_camera";
+const DISPLAY_DSI = "display_dsi";
+const TOUCH_MODEL_PACKAGE = "touch_";
 const HA_API = "ha_api";
 const HA_KEY = "api.0.encryption.key";
 const HA_KEY_COMMAND = "api_key";
@@ -122,16 +134,26 @@ const FORGET_RETRY = ["busy", "no answer"];
 const FORGET_NONE = "is no package disk";
 const STORE_DEFAULT_LINE = "Packages install to ";
 const FIRMWARE_PATH = "firmware_path";
-const stepTitles = () => [new Message("Board + display"), new Message("Hostname + security"), new Message("Network"), new Message("Packages"), new Message("Package store + folders"), new Message("Check + flash")];
+const WAY_USB = "usb";
+const WAY_PANEL = "p4nos";
+const WAY_ESPHOME = "esphome";
+const WAY_STEPS = { [WAY_USB]: [0, 1, 2, 3, 4, 5], [WAY_PANEL]: [0, 5], [WAY_ESPHOME]: [0, 1, 2, 3, 4, 5] };
+const PANEL_KEYS = ["board", "display", "language", "c6", "camera"];
+const wayTitles = () => ({
+  [WAY_USB]: new Message("Over USB"),
+  [WAY_PANEL]: new Message("Update file for a panel with P4NOS"),
+  [WAY_ESPHOME]: new Message("Update file for a device with official ESPHome"),
+});
+const stepTitles = () => [new Message("Board + display"), new Message("Hostname + security"), new Message("Network"), new Message("Packages"), new Message("Package store + folders"), fileWay() ? new Message("Create update file") : new Message("Check + flash")];
 const stepLeads = () => [
-  t("The board, and for a board without a display of its own, the display."),
+  way === WAY_PANEL ? t("The board and the display of your panel.") : t("The board, and for a board without a display of its own, the display."),
   t("The panel's name, its fallback access point and the keys and passwords of its packages."),
-  t("The panel's network adapters, sent over the same USB cable after the first boot."),
-  t("Pick what the panel installs after the flash. Dependencies come by themselves."),
+  fileWay() ? t("The panel's network adapters. The device sets them up at its first start.") : t("The panel's network adapters, sent over the same USB cable after the first boot."),
+  fileWay() ? t("Pick what the panel installs. Dependencies come by themselves.") : t("Pick what the panel installs after the flash. Dependencies come by themselves."),
   t("Where the panel installs its packages and where the packages you picked keep their files. Only storages your board and your chosen drivers give are offered."),
-  t("Plug a data cable into the board's UART port or the chip's own USB port, then Connect and flash."),
+  fileWay() ? t("One question is left, then this page makes the file and saves it on this device.") : t("Plug a data cable into the board's UART port or the chip's own USB port, then Connect and flash."),
 ];
-const stepInfo = () => ({
+const stepInfo = () => fileWay() ? {} : ({
   5: [t("Which USB port"), [
     ["ok", t("The UART port: the one with the USB serial chip (CH340, CH343, CP2102, FTDI), often printed UART or COM.")],
     ["ok", t("Or the chip's own USB port (JTAG in its name in the port list): flash and install run there too. On a board without a USB serial chip it is the only one.")],
@@ -154,8 +176,13 @@ const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
   language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+  usb: '<path d="M12 21V4M12 4l-2.5 3.5h5zM12 15l-5-3V9M12 17.5l5-3.5v-2.5"/><circle cx="7" cy="8" r="1.4"/><rect x="15.6" y="8.6" width="2.8" height="2.8"/><circle cx="12" cy="21" r="1.6"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9.5 14.5L12 17l2.5-2.5"/>',
+  refresh: '<path d="M20 11a8 8 0 00-14.5-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0014.5 4l2.5-2.5M21 20v-5.5h-5.5"/>',
+  swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
 };
 const STEP_ICONS = ["board", "lock", "wifi", "apps", "folder", "flash"];
+const LAST_STEP = STEP_ICONS.length - 1;
 const PARTS = ["bootloader", "partition table", "firmware", "corepackage bundle"];
 const C6_BAR = "C6 firmware";
 const ERASE_BAR = "erase";
@@ -200,14 +227,16 @@ let packageGroup = null;
 const driverSectionsOpen = new Set();
 const DRIVER_SECTIONS = [
   ["Camera", (key) => key.startsWith("csi_")],
-  ["USB", (key) => key.startsWith("usb_")],
+  ["USB", (key, devices) => key === USB_HOST || devices.has(key)],
+  ["Gamepad UI", (key) => key.startsWith(GAMEPAD_UI_PREFIX)],
   ["Storage", (key) => key.startsWith("storage_") || key === FLASH_TITLE || key === SD_STORAGE],
   ["Lights and switches", (key) => key.startsWith("light_") || key === "gpio_switch" || key === "display_backlight"],
   ["Network", (key) => key === "spi_ethernet"],
+  ["IO expanders", (key) => key.startsWith(EXPANDER_PREFIX)],
   ["Other", () => true],
 ];
 const driverSectionTitles = () => ({
-  Camera: t("Camera"), USB: "USB", Storage: t("Storage"), "Lights and switches": t("Lights and switches"), Network: t("Network"), Other: t("Other"),
+  Camera: t("Camera"), USB: "USB", "Gamepad UI": t("Gamepad UI"), Storage: t("Storage"), "Lights and switches": t("Lights and switches"), Network: t("Network"), "IO expanders": t("IO expanders"), Other: t("Other"),
 });
 const groupTitles = () => ({ Drivers: t("Drivers"), Services: t("Services"), Apps: t("Apps"), Sensors: t("Sensors"), Developer: t("Developer") });
 const hardwareTitles = () => ({ display_dsi: t("display"), esp32_hosted: t("Wi-Fi coprocessor") });
@@ -215,8 +244,13 @@ let setupOpen = null;
 let builds = {};
 let sections = [];
 let step = 0;
+let way = null;
+let wayFile = false;
+let wayOpen = true;
+let updateBuild = null;
+let updateShown = null;
 let alphaRead = false;
-let alphaAccepted = false;
+let alphaAccepted = null;
 let c6Reached = false;
 let source = { builds: BUILDS_REPO, packages: "", site: "../" };
 let sourceAccepted = false;
@@ -265,6 +299,19 @@ class Failed extends Error {
 class Skipped extends Failed {}
 function noCommand(command, err) {
   return err instanceof Skipped && err.message.startsWith("no command") ? new Failed("the firmware has no command {command}", { command }) : err;
+}
+function fileWay() {
+  return way === WAY_PANEL || way === WAY_ESPHOME;
+}
+// work reads the settings before its first await
+function waySettings(work) {
+  const all = sections;
+  if (way === WAY_PANEL) sections = [[FLASHER, PANEL_KEYS.filter((key) => get(FLASHER, key) !== undefined).map((key) => [key, get(FLASHER, key)])]];
+  try {
+    return work();
+  } finally {
+    sections = all;
+  }
 }
 function stored(key, value) {
   try {
@@ -626,8 +673,7 @@ function coreNames(build, b) {
     return [];
   }
 }
-function withDeps(build, names, have = new Set()) {
-  const [, hard] = treeRead(build.tree);
+function withDeps(build, names, have = new Set(), hard = treeRead(build.tree)[1]) {
   const all = new Set(have);
   const todo = [...names];
   while (todo.length) {
@@ -962,7 +1008,7 @@ function storageStep(page, build) {
   else if (!paths.length) note(page, t("None of the picked packages keeps files."));
   for (const o of paths)
     storageRow(page, `${build.info.titles?.[o.pkg] || o.pkg}: ${readable(o.path)}`, storages, get("package " + o.pkg, o.path), "", (v) => set("package " + o.pkg, o.path, v)).title = o.path;
-  if (paths.length) note(page, t("Empty is fine and never stops a flash: each can be set later on the panel or in the web settings."));
+  if (paths.length) note(page, fileWay() ? t("Empty is fine: each can be set later on the panel or in the web settings.") : t("Empty is fine and never stops a flash: each can be set later on the panel or in the web settings."));
 }
 function valuesLater() {
   const key = get("package " + HA_API, HA_KEY);
@@ -1171,13 +1217,64 @@ function board(withCamera = false) {
   if (get(FLASHER, "display") && !values.display_model) values.display_model = get(FLASHER, "display");
   if (values.display_model) Object.assign(values, index?.display_values?.[values.display_model.toUpperCase()] || {});
   if (get(FLASHER, "rotation")) values.lvgl_rotation = get(FLASHER, "rotation");
+  if (get(FLASHER, USB_FS_KEY)) values[USB_FS_KEY] = get(FLASHER, USB_FS_KEY);
   const camera = index?.rules?.core?.[CSI_CAMERA]?.when?.[0];
   if (!withCamera && camera && get(FLASHER, "camera") === "off") values[camera] = "false";
   return audioBoard(values);
 }
+function displayPinOptions() {
+  return index?.rules?.core?.[DISPLAY_DSI]?.model_options || [];
+}
+function displayModelPrefixes() {
+  return [index?.rules?.core?.[DISPLAY_DSI]?.model_package, TOUCH_MODEL_PACKAGE].filter(Boolean);
+}
+function displayPackages(model) {
+  return displayModelPrefixes().map((prefix) => prefix + modelSlug(model));
+}
+function displayPinPackage(section) {
+  return section.startsWith("package ") && displayModelPrefixes().some((prefix) => section.slice(8).startsWith(prefix));
+}
+function packagePinRows(catalog, model) {
+  return displayPackages(model).flatMap((pkg) => (catalog[pkg] || []).filter((l) => l.type === "pin").map((l) => ["package " + pkg, l.path]));
+}
+function displayPinRowsOf(build) {
+  const display = get(FLASHER, "display");
+  return !display || ownBoard().display_model ? [] : packagePinRows(build.info.catalog, display);
+}
+function displayPinStrays(build) {
+  const chosen = ownBoard().display_model || get(FLASHER, "display");
+  const own = new Set(chosen ? displayPackages(chosen).map((pkg) => "package " + pkg) : []);
+  const paths = pinPathsOf(build.info.catalog);
+  return sections.filter(([name]) => displayPinPackage(name) && !own.has(name)).flatMap(([name, items]) => items.filter(([key]) => paths.has(key)).map(([key, value]) => [name, key, value]));
+}
+function displayPinsDrop(build) {
+  for (const [name, key] of displayPinStrays(build)) set(name, key, null);
+  sections = sections.filter(([name, items]) => items.length || !displayPinPackage(name));
+}
+function displayPinProblems(build) {
+  const problems = displayPinStrays(build).map(([section, option, value]) => new Message("[{section}] {option}={value}: the chosen display has no such pin option (remove it)", { section, option, value }));
+  for (const [section, option] of displayPinRowsOf(build)) {
+    const n = gpio(get(section, option) ?? "");
+    if (n === null || n < 0) problems.push(new Message("[{section}] {option}: needed (wired to the display; choose a free pin)", { section, option }));
+  }
+  return problems;
+}
+function displayPinRows(page, build) {
+  const b = board();
+  for (const [section, option] of displayPinRowsOf(build)) {
+    const current = get(section, option);
+    const free = freePins(b, build.info.catalog, section, option, current);
+    const label = t("{option} of {package} (wired to the display)", { option, package: section.slice(8) });
+    const keep = (v) => (set(section, option, /^\d+$/.test(v.trim()) ? `GPIO${v.trim()}` : v.trim()), render());
+    if (!free) row(page, label, section, option, { onChange: keep });
+    else row(page, label, section, option, { choices: pinChoices(free, current), empty: t("choose a free pin..."), onChange: keep });
+  }
+}
 function modelSlug(model) {
   let text = model.toLowerCase().replace("waveshare-esp32-p4-wifi6-touch-lcd", "ws-p4lcd").replace("waveshare", "ws");
-  text = text.replace("-dsi-touch", "-t");
+  text = text.replace("-dsi-touch", "-t").replace("buydisplay", "bd").replace("luckfox", "lf");
+  text = text.replace("amelin-aml", "aml").replace("-07403l", "").replace("osptek-", "");
+  text = text.replace("lilygo-t-display-p4", "tdp4").replace("m5stack-", "").replace("seeed-reterminal-", "");
   return text.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 function layoutClass(b) {
@@ -1262,7 +1359,16 @@ function corePlan(b, build) {
       queue.push(dep);
     }
   }
-  return [order.filter((n) => n in needs), options];
+  const plan = [];
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name) || !(name in hard)) return;
+    seen.add(name);
+    needs[name].forEach(visit);
+    plan.push(name);
+  };
+  order.filter((n) => n in needs).forEach(visit);
+  return [plan, options];
 }
 function coreBoardValues(b, name, spec) {
   const out = [];
@@ -1399,8 +1505,13 @@ function boardOnlyText() {
   const off = coreWhen(spec, board()) === null ? coreOptionsText(b, [CSI_CAMERA], {})[0] : "";
   return `[packages]\nboard_only=${CSI_CAMERA},${spec.model_package}${modelSlug(b[spec.model_key])}\n${off}`;
 }
-function boardPinsText() {
-  return "[packages]\nboard_pins=" + (index.rules.board_pins[get(FLASHER, "board")] || []).join(",") + "\n";
+function boardPinsText(b, catalog) {
+  const pins = new Set(index.rules.board_pins[get(FLASHER, "board")] || []);
+  const chosen = displayPinOptions().filter(([key]) => key in b).map(([key]) => gpio(b[key]));
+  if (b.display_model) chosen.push(...packagePinRows(catalog, b.display_model).map(([section, option]) => gpio(get(section, option) ?? "")));
+  if (USB_FS_KEY in b) chosen.push(...(USB_FS_GPIOS[String(b[USB_FS_KEY]).toUpperCase()] || []));
+  for (const n of chosen) if (n !== null && n >= 0 && n < 64) pins.add(n);
+  return "[packages]\nboard_pins=" + [...pins].sort((x, y) => x - y).join(",") + "\n";
 }
 function partitionTable(data) {
   const table = {};
@@ -1450,9 +1561,12 @@ function logUartValues(b, usj) {
   if ("log_baud" in b) values.push(["baud", NVS_U32, Math.trunc(Number(coreNorm(b.log_baud)))]);
   return values.length ? [...values, ["board", NVS_I8, 1]] : [];
 }
+function fsHostHeld(b, usj) {
+  return usj && boardCode(USB_FS_PINS, "usb_fs_pins", b.usb_fs_pins ?? USB_FS_PINS_BUILD) === USB_FS_PINS["24_25"];
+}
 function usbHostValues(b, usj) {
   const fs = "usb_fs_pins" in b ? boardCode(USB_FS_PINS, "usb_fs_pins", b.usb_fs_pins) : null;
-  const install = usj && (fs ?? USB_FS_PINS[USB_FS_PINS_BUILD]) === USB_FS_PINS["24_25"] ? USB_FS_PINS.NONE : fs;
+  const install = fsHostHeld(b, usj) ? USB_FS_PINS.NONE : fs;
   return install === null ? [] : [["fs", NVS_I8, install], ["board", NVS_I8, 1]];
 }
 function nvsText(ns, values) {
@@ -1462,7 +1576,7 @@ function afterInstallText(b, usj) {
   if (!usj) return "";
   const logUart = [...("log_uart" in b ? [] : ["log_uart.uart="]), ...nvsText("log_uart", logUartValues(b, false))];
   const usbHost = usbHostValues(b, false);
-  return `[log_uart]\n${logUart.join("\n")}\n[usb_host]\n${(usbHost.length ? nvsText("usb_host", usbHost) : ["usb_host.fs="]).join("\n")}\n`;
+  return `[log_uart]\n${logUart.join("\n")}\n` + (usbHost.length ? `[usb_host]\n${nvsText("usb_host", usbHost).join("\n")}\n` : "");
 }
 function boardCode(codes, key, value) {
   const code = codes[String(value).toUpperCase()];
@@ -1558,6 +1672,7 @@ function pinHolders(b, pinPaths, skip = null) {
   const variant = String(b.board_variant || "").toUpperCase();
   for (const [pin, label] of Object.entries((chipOf(b) || {}).used || {})) add(Number(pin), new Message("the chip's {label}", { label }));
   if (logUartNumber(b) === 0) for (const [role, pin] of Object.entries(index.rules.uart0_pins[variant] || {})) add(pin, new Message("the log UART0 {role}", { role: role.toUpperCase() }));
+  if (USB_FS_KEY in b) for (const n of USB_FS_GPIOS[String(b[USB_FS_KEY]).toUpperCase()] || []) add(n, new Message("the USB full-speed port"));
   const user = userPins(pinPaths);
   const userSlots = new Set(Object.values(user).flat().map(([o]) => o));
   if (skip) userSlots.add(skip[0]);
@@ -1605,6 +1720,54 @@ function freePins(b, catalog, owner, key, current) {
 function pinChoices(free, current) {
   const now = current === undefined ? null : gpio(current);
   return free.map((n) => (n === now ? String(current) : "GPIO" + n));
+}
+function expandersChosen(build, b) {
+  const pins = index.rules.expander_pins || {};
+  return [...new Set([...coreNames(build, b), ...listedNames()])].filter((name) => pins[name]);
+}
+function expanderHolders(build, b) {
+  const held = {};
+  const own = boardPresets(build, b);
+  const hold = (value, owner, key) => EXPANDER_PIN.test(String(value ?? "").trim()) && (held[String(value).trim()] ||= []).push([owner, key]);
+  for (const [key, value] of Object.entries(b)) hold(value, "board", key);
+  for (const name of expandersChosen(build, b)) {
+    const levels = get("package " + name, EXPANDER_LEVELS) ?? own[name]?.[EXPANDER_LEVELS] ?? "";
+    for (const part of levels.split(",")) if (/^\s*\d+/.test(part)) hold(`${name}:${parseInt(part, 10)}`, "package " + name, EXPANDER_LEVELS);
+  }
+  for (const name of coreNames(build, b)) {
+    for (const line of build.info.core[name]?.options || []) {
+      const f = line.split("\t");
+      if (f.length >= 5 && f[1] === "pin" && f[4] === "0") hold(f[2], "package " + name, f[0]);
+    }
+  }
+  for (const [name, items] of sections) if (name.startsWith("package ")) for (const [key, value] of items) hold(value, name, key);
+  return held;
+}
+function expanderPins(build, b, owner, key) {
+  const held = expanderHolders(build, b);
+  return expandersChosen(build, b).flatMap((name) => index.rules.expander_pins[name].map((n) => `${name}:${n}`))
+    .filter((pin) => !(held[pin] || []).some(([o, k]) => o !== owner || k !== key));
+}
+function pinText(build, value) {
+  const m = EXPANDER_PIN.exec(value);
+  return m ? t("{expander}, pin {pin}", { expander: build.info.titles?.[m[1]] || m[1], pin: m[2] }) : value;
+}
+function expanderProblems(build, b) {
+  const problems = [];
+  const chosen = expandersChosen(build, b);
+  const held = expanderHolders(build, b);
+  for (const [name, items] of sections) {
+    if (!name.startsWith("package ")) continue;
+    for (const [key, value] of items) {
+      const m = EXPANDER_PIN.exec(String(value ?? "").trim());
+      if (!m) continue;
+      const pin = new Message("{expander}, pin {pin}", { expander: build.info.titles?.[m[1]] || m[1], pin: m[2] });
+      const others = held[m[0]].filter(([o, k]) => o !== name || k !== key).map(([o, k]) => `${o} ${k}`);
+      if (!chosen.includes(m[1])) problems.push(new Message("{pin} ({owner}): this IO expander is not ticked", { pin, owner: name + " " + key }));
+      else if (others.length) problems.push(new Message("{pin} ({owner}) is used: {holders}", { pin, owner: name + " " + key, holders: others.join("; ") }));
+    }
+  }
+  return problems;
 }
 function interfacesOf(b) {
   return [...("eth_type" in b ? ["ethernet"] : []), ...("hosted_variant" in b ? ["wifi"] : [])];
@@ -1728,6 +1891,7 @@ function languageOf(build) {
   const languages = build.info.languages;
   const code = get(FLASHER, LANGUAGE);
   if (code) return languages.find((l) => l.code === code) || null;
+  if (way === WAY_PANEL) return null;
   const offered = shownBuild()?.info.languages.some((l) => l.code === pageLanguage);
   return (offered && languages.find((l) => l.code === pageLanguage)) || languages.find((l) => !l.file) || null;
 }
@@ -1767,6 +1931,7 @@ function languageProblems(build, b) {
   const code = get(FLASHER, LANGUAGE);
   if (!languages.length && code && code !== KEY_LANGUAGE) return [new Message("Panel language {code}: the build {name} has no languages (step {step})", { code, name: build.name, step: stepTitles()[0] })];
   if (!languages.length || languageOf(build) || !languageFits(build, b)) return [];
+  if (way === WAY_PANEL && !code) return [new Message("Panel language: choose the one that was chosen when P4NOS was installed (step {step})", { step: stepTitles()[0] })];
   return [new Message("Panel language {code}: this build has {languages} (step {step})", { code, languages: languages.map((l) => l.name).join(", "), step: stepTitles()[0] })];
 }
 function languageSection(page, build) {
@@ -1783,12 +1948,24 @@ function languageSection(page, build) {
     note(page, t("The panel language needs a display: choose the board and its display first."));
     return;
   }
-  note(page, t("The language of the panel's screen and web page. It is loaded onto the panel with the flash and shows before the packages are installed. You can change it later on the panel under Settings > Language."));
+  note(page, way === WAY_PANEL ? t("The language you chose when P4NOS was installed. The panel compares it and refuses a file that does not match. The language it shows now stays.")
+    : way === WAY_ESPHOME ? t("The language of the panel's screen and web page. You can change it later on the panel under Settings > Language.")
+    : t("The language of the panel's screen and web page. It is loaded onto the panel with the flash and shows before the packages are installed. You can change it later on the panel under Settings > Language."));
   const items = languages.map((l) => ({
     value: l.code, title: l.name, detail: l.file ? t("translation for this build") : t("built into the firmware"),
     tags: l.file ? [l.missing ? t("missing texts are shown in English") : t("complete")] : [],
   }));
   cardGrid(page, t("Panel language"), items, languageOf(build)?.code, (v) => (set(FLASHER, LANGUAGE, v), render()));
+}
+function cameraSection(page) {
+  const spec = index.rules.core?.[CSI_CAMERA];
+  if (!spec || coreWhen(spec, board(true)) === null) return;
+  head(page, t("Built-in camera"));
+  note(page, t("Is its package installed on the panel?"));
+  cardGrid(page, t("Built-in camera"), [
+    { value: "on", title: t("Installed"), detail: t("as it comes with the installation"), tags: [] },
+    { value: "off", title: t("Not installed"), detail: t("you have removed it"), tags: [] },
+  ], get(FLASHER, "camera") === "off" ? "off" : "on", (v) => (set(FLASHER, "camera", v === "off" ? v : null), render()));
 }
 function addressProblems(catalog, b) {
   const problems = [];
@@ -1811,7 +1988,7 @@ function mustSet(line) {
 function securityOption(line) {
   return line.type === "secret" || /\.(username|user)$/.test(line.path);
 }
-function checkAll(build) {
+function checkAll(build, withC6 = true) {
   const problems = [];
   const b = board();
   if (!get(FLASHER, "board") || !index.boards[get(FLASHER, "board")]) problems.push(new Message("no board chosen"));
@@ -1838,6 +2015,8 @@ function checkAll(build) {
   }
   problems.push(...addressProblems(catalog, b));
   problems.push(...pinProblems(b, catalog));
+  problems.push(...expanderProblems(build, b));
+  if (way !== WAY_PANEL) problems.push(...displayPinProblems(build));
   problems.push(...flashProblems(b));
   problems.push(...sdBoardProblems(b));
   problems.push(...busProblems(build, b));
@@ -1847,7 +2026,7 @@ function checkAll(build) {
   problems.push(...hardwareBusProblems(build, b));
   problems.push(...hostedBoardProblems(b));
   problems.push(...hostedBusProblems(build, b));
-  problems.push(...c6Problems(b));
+  if (withC6) problems.push(...c6Problems(b));
   problems.push(...networkProblems(b, build.info.wifi_saved_max));
   const installable = new Set(build.info.installable);
   for (const n of (get("packages", "list") || "").split(",").map((x) => x.trim().replace(/[!~]+$/, "").replace(/-/g, "_")).filter((x) => x && x !== "*"))
@@ -1864,7 +2043,7 @@ function staticArgs(values) {
   while (args[args.length - 1] === "") args.pop();
   return args;
 }
-function networkRpcs(b) {
+function networkRpcs(b, saveOnly = false) {
   const present = interfacesOf(b);
   const net = networkSettings();
   const calls = [];
@@ -1881,7 +2060,7 @@ function networkRpcs(b) {
   net.wifi.networks.forEach((w, i) => {
     const args = staticArgs(w);
     const ssid = w.ssid || "";
-    if (i === 0 && connect) {
+    if (i === 0 && connect && !saveOnly) {
       calls.push({ label: `wifi ${ssid} (${args[0]}, connect)`, rpc: 0x84, args: [ssid, w.password || "", w.hidden === "1" ? "1" : "0", ...args], answer: 0x01, ms: 100000, secret: 1 });
       return;
     }
@@ -2126,6 +2305,62 @@ async function buildBytes(build, rel) {
   return checkedBytes(build.name, build.meta, rel);
 }
 
+function diskNeedOf(images) {
+  return images.reduce((n, [, i]) => n + Math.ceil(i.length / RAMDISK_BLOCK) * RAMDISK_BLOCK + RAMDISK_BLOCK, 0);
+}
+function setupLine(command, data) {
+  return `${command}\t${JSON.stringify(data)}\n`;
+}
+function setupDisk(store) {
+  return setupLine("package_disk_forget", { path: store.path })
+    + setupLine("package_disk_create", { path: store.path, size_mb: String(store.sizeMb) })
+    + setupLine("package_default_store", { store: store.path });
+}
+function updateSetup(build, b, names, options, language) {
+  const [audioSections, audioNames] = boardAudio(b, build, true, names);
+  const audio = [audioSections, audioNames, names.filter((name) => name in (index.rules.board_audio || {}))];
+  const texts = [boardBusesText(b, false), boardPinsText(b, build.info.catalog), boardOnlyText(), deviceText(audio, names, featureSelections(build, b), language?.folder), coreOptionsText(b, names, options)[0]];
+  const download = get(STORAGE, "download");
+  const store = storeOf(build, b);
+  if (!store) throw new Failed("package store: {store}: its storage is not there", { store: storeTitles()[storeKey()] || storeKey() });
+  const rules = index.rules.packages;
+  const repo = !!rules?.repository && defaultRepoOn();
+  let out = texts.filter(Boolean).map((text) => setupLine("settings_import", { path: "", format: "kv", text, reboot: false })).join("");
+  if (download) out += setupLine("package_download_folder", { folder: download });
+  out += setupLine("package_download_override", { enabled: !!download, keep: !!download }) + "-\n";
+  if (language) out += setupLine(LANGUAGE_COMMAND, { path: language.path, nvs: true });
+  for (const c of networkRpcs(b, true))
+    out += c.rpc !== undefined ? "improv\t" + [...improvFrame(c.rpc, c.args)].map((x) => x.toString(16).padStart(2, "0")).join("") + "\n" : setupLine(c.command, c.data);
+  out += store.path && !store.driver ? setupDisk(store) : setupLine("package_default_store", { store: "0" });
+  if (repo) {
+    const { name, url, public_key } = rules.repository;
+    out += setupLine(rules.repository_command, { name, url, public_key });
+    if (store.driver) out += setupLine(rules.restore_command, { names: store.driver }) + setupDisk(store);
+  }
+  const folder = gamesFolder();
+  return out + (folder ? setupLine("package_install_dir", { folder }) : "");
+}
+async function updateFile(build, b) {
+  const [names, options] = corePlan(b, build);
+  const missing = names.filter((name) => !build.info.files[name]);
+  if (missing.length) throw new Failed("no package file in the build: {names}", { names: missing.join(", ") });
+  const chosen = languageFor(build, b);
+  const language = chosen?.file ? { path: RAMDISK_FOLDER + chosen.file + ".yaml", folder: languagePlace(build, b) } : null;
+  const setup = updateSetup(build, b, names, options, language);
+  const [c6] = await c6Files(b);
+  const firmware = await buildBytes(build, FIRMWARE);
+  if (!new TextDecoder("latin1").decode(firmware).includes(UPDATE_COMMAND)) throw new Failed("the firmware has no command {command}", { command: UPDATE_COMMAND });
+  const table = await buildBytes(build, TABLE);
+  const images = [];
+  for (const name of names) images.push([name, await buildBytes(build, PACKAGES + "/" + build.info.files[name])]);
+  images.push(...c6);
+  if (language) images.push([chosen.file + ".yaml", await buildBytes(build, LANGUAGE_FOLDER + chosen.file + ".yaml")]);
+  return updateFileOf({
+    setup, id: build.info.firmware_id, min: build.info.min, max: build.info.max, firmware, table,
+    tree: new TextEncoder().encode(build.tree), names, bundle: bundleOf(partitionTable(table), images)?.[1], diskNeed: diskNeedOf(images),
+  });
+}
+
 async function plan(build, b, usj = false) {
   const [names, options] = corePlan(b, build);
   const [optionsText, notes] = coreOptionsText(b, names, options);
@@ -2157,8 +2392,8 @@ async function plan(build, b, usj = false) {
     app: app[0], bootloader, table: tableBytes, image: await buildBytes(build, FIRMWARE),
     names: names.join(",") || CORE_NONE, list: names, images, total: [...images, ...extra].reduce((n, [, i]) => n + i.length, 0),
     c6, c6Version, language: languageFile.length ? { name: language.name, code: language.code, file: languageFile[0][0], path: RAMDISK_FOLDER + languageFile[0][0], folder: languagePlace(build, b) } : null,
-    diskNeed: [...images, ...extra].reduce((n, [, i]) => n + Math.ceil(i.length / RAMDISK_BLOCK) * RAMDISK_BLOCK + RAMDISK_BLOCK, 0),
-    options: optionsText, buses: boardBusesText(b, usj), boardPins: boardPinsText(), bundle, tree: names.length ? build.tree : "",
+    diskNeed: diskNeedOf([...images, ...extra]),
+    options: optionsText, buses: boardBusesText(b, usj), boardPins: boardPinsText(b, build.info.catalog), bundle, tree: names.length ? build.tree : "",
     audio: [audioSections, audioNames, names.filter((name) => name in (index.rules.board_audio || {}))],
   };
 }
@@ -2487,11 +2722,20 @@ async function flashRun() {
     }
     link.listeners.splice(link.listeners.indexOf(coreCount), 1);
     status(t("boot"));
+    const c6Count = (line) => {
+      const m = C6_PROGRESS.exec(line);
+      if (m) progress(C6_BAR, Number(m[1]), 100, m[1] + " %");
+    };
+    if (p.c6.length) {
+      status(t("C6 firmware"));
+      link.listeners.push(c6Count);
+    }
     if (!link.lines.some((l) => l.includes(BOOT_UP))) {
-      const line = await withTimeout(link.expect(new RegExp(BOOT_UP.replace(/[()]/g, "\\$&") + "|" + BOOT_FAIL.source)), BOOT_MS);
+      const line = await withTimeout(link.expect(new RegExp(BOOT_UP.replace(/[()]/g, "\\$&") + "|" + BOOT_FAIL.source)), BOOT_MS + (p.c6.length ? c6Rules().install_s * 1000 : 0));
       if (!line || !line.includes(BOOT_UP)) throw new Failed("first boot: {line}", { line: line || new Message("no '{line}' line", { line: BOOT_UP }) });
     }
     log("[boot] " + BOOT_UP);
+    if (p.c6.length) link.listeners.splice(link.listeners.indexOf(c6Count), 1);
     held = p.c6.length > 0 || !!p.language;
     const languageDriver = p.language?.folder?.driver;
     let languageText = "";
@@ -2574,7 +2818,7 @@ async function flashRun() {
       const restoreRun = async (names, last) => {
         log(`[install] one ${rules.restore_command} call, the panel installs the dependencies: ${names.join(",")}`);
         const before = restored.length;
-        const state = { end: "", own: false, free: false, started: false, count: null };
+        const state = { end: "", own: false, free: false, started: false, count: null, up: false };
         const base = restoredCount;
         let first = 0;
         let counted = 0;
@@ -2635,7 +2879,8 @@ async function flashRun() {
           const count = refreshedCount.exec(line);
           if (count) status(t("package install: {count} packages in the repository, the panel plans the install", { count: count[1] }));
           if (count && state.started) state.count = Number(count[1]);
-          if (ended) state.end ||= line.includes(RESTORE_DONE) ? line : RESTORE_DONE;
+          if (rules.start_done && line.includes(rules.start_done)) state.up = !!state.end;
+          else if (ended) state.end ||= line.includes(RESTORE_DONE) ? line : RESTORE_DONE;
           else if (BOOT_FAIL.test(line)) state.end = line;
           else if (line.includes(rules.running_line) || m?.[3]) state.own = true;
           else if (line.includes(rules.refreshed_line) || m || line.includes(rules.core_done)) state.free = true;
@@ -2688,6 +2933,14 @@ async function flashRun() {
           if (!state.end.includes(RESTORE_DONE)) throw new Failed("package install: {error}", { error: state.end });
           if (restored.length === before && last && state.end.includes(RESTORE_LEFT)) throw new Failed("package install: '{line}' with none of the {count} packages installed", { line: state.end, count: names.length });
           log("[install] " + state.end + " (" + (counted || restoredCount - base) + " installed)");
+          if (last && rules.start_done) {
+            status(t("package start"));
+            while (!state.up) {
+              const woke = await withTimeout(new Promise((resolve) => (wake = resolve)).then(() => true), RESTORE_MS);
+              if (!woke) throw new Failed("package start: no '{line}' within {seconds} s", { line: rules.start_done, seconds: RESTORE_MS / 1000 });
+            }
+            log("[install] " + rules.start_done);
+          }
         } finally {
           link.listeners.splice(link.listeners.indexOf(restoreWatch), 1);
         }
@@ -2716,6 +2969,7 @@ async function flashRun() {
       for (const name of later.keys()) log(`[package ${name}]: its install was not seen, its values were not sent again`);
       if (restored.includes(HA_API)) restoreText.push(await haKeyCheck(link));
     }
+    if (fsHostHeld(b, usj)) await link.request(NVS_ERASE_RPC, ["usb_host"], NVS_ERASE_RPC, FRAME_MS);
     const after = afterInstallText(b, usj);
     if (after) {
       [ok, error] = await link.command("settings_import", { path: "", format: "kv", text: after, reboot: false });
@@ -2754,7 +3008,7 @@ function row(parent, label, section, key, opts = {}) {
   if (opts.choices) {
     input = document.createElement("select");
     input.append(new Option(opts.empty || "", ""));
-    for (const c of opts.choices) input.append(new Option(c, c));
+    for (const c of opts.choices) input.append(new Option(opts.text ? opts.text(c) : c, c));
   } else {
     input = document.createElement("input");
     input.type = opts.secret ? "password" : "text";
@@ -2918,65 +3172,24 @@ function displayModel() {
 function modelSize(b) {
   return b.display_width && b.display_height ? [Number(b.display_width), Number(b.display_height)] : index.models?.[String(b.display_model || "").toUpperCase()];
 }
-function displayAspect(b) {
-  const res = modelSize(b);
-  if (!res || !res[0] || !res[1]) return 16 / 10;
-  return Math.max(...res) / Math.min(...res);
-}
-function screenSvg(x, y, w, h) {
-  const r = Math.min(w, h);
-  const tile = (tx, ty, tw, th, c) => `<rect x="${x + tx * w}" y="${y + ty * h}" width="${tw * w}" height="${th * h}" rx="${r * 0.03}" fill="${c}" opacity="0.9"/>`;
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r * 0.04}" fill="url(#scr)"/>` +
-    `<rect x="${x}" y="${y}" width="${w}" height="${h * 0.12}" fill="#000" opacity="0.25"/>` +
-    tile(0.06, 0.2, 0.4, 0.34, "#2f6fed") + tile(0.52, 0.2, 0.42, 0.34, "#14b8a6") +
-    tile(0.06, 0.6, 0.27, 0.3, "#7b5cff") + tile(0.37, 0.6, 0.27, 0.3, "#f2a33a") + tile(0.68, 0.6, 0.26, 0.3, "#e0567a");
-}
 function boardArt() {
-  const W = 240;
-  const H = 150;
-  const defs = '<defs><linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1a36"/><stop offset="1" stop-color="#16314f"/></linearGradient><linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a3f"/><stop offset="1" stop-color="#0f1a2a"/></linearGradient></defs>';
-  if (!index || !index.boards[get(FLASHER, "board")]) {
-    return `<svg viewBox="0 0 ${W} ${H}">${defs}<rect x="40" y="25" width="160" height="100" rx="12" fill="none" stroke="currentColor" stroke-dasharray="6 6" opacity="0.4"/><text x="120" y="80" text-anchor="middle" font-size="13" fill="currentColor" opacity="0.6">${t("your board")}</text></svg>`;
-  }
-  const b = board();
-  if (ownBoard().display_model) {
-    const a = displayAspect(b);
-    let w = 190;
-    let h = w / a;
-    if (h > 128) {
-      h = 128;
-      w = h * a;
-    }
-    const x = (W - w) / 2;
-    const y = (H - h) / 2;
-    return `<svg viewBox="0 0 ${W} ${H}">${defs}<rect x="${x - 8}" y="${y - 8}" width="${w + 16}" height="${h + 16}" rx="14" fill="#0b0f18" stroke="#2a3347"/>${screenSvg(x, y, w, h)}</svg>`;
-  }
-  let parts = "";
-  if (b.display_model) {
-    const a = displayAspect(b);
-    let w = 150;
-    let h = w / a;
-    if (h > 104) {
-      h = 104;
-      w = h * a;
-    }
-    parts += `<rect x="${W - w - 14}" y="8" width="${w + 8}" height="${h + 8}" rx="9" fill="#0b0f18" stroke="#2a3347"/>${screenSvg(W - w - 10, 12, w, h)}`;
-  }
-  const px = 14;
-  const py = b.display_model ? 62 : 28;
-  let pins = "";
-  for (let i = 0; i < 20; i++) pins += `<circle cx="${px + 14 + i * 6.3}" cy="${py + 9}" r="1.6" fill="#c9a24a"/><circle cx="${px + 14 + i * 6.3}" cy="${py + 15}" r="1.6" fill="#c9a24a"/>`;
-  parts += `<rect x="${px}" y="${py}" width="150" height="82" rx="8" fill="url(#pcb)" stroke="#33445e"/>${pins}` +
-    `<rect x="${px + 52}" y="${py + 30}" width="34" height="34" rx="3" fill="#2b3446" stroke="#55627a"/><text x="${px + 69}" y="${py + 51}" text-anchor="middle" font-size="9" fill="#c8d2e6" font-family="monospace">P4</text>` +
-    ("hosted_variant" in b ? `<rect x="${px + 98}" y="${py + 34}" width="20" height="20" rx="2" fill="#2b3446" stroke="#55627a"/><text x="${px + 108}" y="${py + 47}" text-anchor="middle" font-size="7" fill="#c8d2e6" font-family="monospace">C6</text>` : "") +
-    `<rect x="${px - 4}" y="${py + 34}" width="12" height="9" rx="2" fill="#9aa4b6"/><rect x="${px - 4}" y="${py + 52}" width="12" height="9" rx="2" fill="#9aa4b6"/>` +
-    ("eth_type" in b ? `<rect x="${px + 128}" y="${py + 56}" width="24" height="20" rx="2" fill="#aeb6c4"/>` : "");
-  return `<svg viewBox="0 0 ${W} ${H}">${defs}${parts}</svg>`;
+  const name = get(FLASHER, "board");
+  if (!index || !index.boards[name]) return [];
+  const model = ownBoard().display_model ? "" : displayModel();
+  return [boardFacts(name), model && displayFacts(model)].filter((facts) => facts && facts.photo).map((facts) => photo(facts.photo, ""));
 }
 function renderSummary() {
-  $("art").innerHTML = boardArt();
+  $("art").replaceChildren(...boardArt());
   const symbols = $("sum-symbols");
   symbols.replaceChildren();
+  const line = document.createElement("span");
+  const label = document.createElement("small");
+  label.textContent = t("Way");
+  const chosen = document.createElement("b");
+  chosen.textContent = shown(wayTitles()[way]);
+  line.append(label, chosen);
+  $("sum-way").replaceChildren(line);
+  button($("sum-way"), t("Change"), () => ((wayOpen = true), render(), window.scrollTo(0, 0)), busy, "small-button ghost");
   const name = get(FLASHER, "board");
   if (!index || !index.boards[name]) {
     $("sum-title").textContent = t("Choose your board");
@@ -3029,11 +3242,6 @@ function sizeText(facts, res) {
   const size = new Intl.NumberFormat(pageLanguage, { numberingSystem: "latn" }).format(facts.inches);
   return height > width ? t("{size} inch, {width} x {height}, upright", { size, width, height }) : t("{size} inch, {width} x {height}", { size, width, height });
 }
-function drawnSize(res) {
-  const [width, height] = res && res[0] && res[1] ? res : [16, 10];
-  const scale = Math.min(136 / width, 100 / height);
-  return [width * scale, height * scale];
-}
 function boardCard(key) {
   const b = index.boards[key];
   const facts = boardFacts(key);
@@ -3045,48 +3253,57 @@ function boardCard(key) {
   if (b.camera_integrated === "true") tags.push(t("Camera"));
   return {
     value: key, vendor: facts.vendor, title: facts.name, detail: b.display_model ? sizeText(facts, res) : dataText(facts.see) || t("no display of its own"), more: dataText(facts.more), tags,
-    picture: { ...facts, draw: facts.draw || drawnSize(res) },
+    picture: facts.photo && facts,
   };
+}
+function boardCards(keys, current) {
+  const groups = new Map();
+  for (const key of keys) {
+    const facts = boardFacts(key);
+    const id = facts.group ? `${facts.vendor} ${facts.group}` : key;
+    groups.set(id, [...(groups.get(id) || []), key]);
+  }
+  return [...groups.values()].map((group) => {
+    if (group.length === 1) return boardCard(group[0]);
+    const cards = group.map(boardCard);
+    const chosen = cards.find((card) => card.value === current);
+    return {
+      ...(chosen || cards[0]), value: chosen ? chosen.value : null, title: boardFacts(group[0]).group, more: "",
+      detail: chosen ? chosen.detail : [...new Set(cards.map((card) => card.detail))].join(" / "),
+      versions: cards.map((card) => ({ value: card.value, text: card.more })),
+    };
+  });
 }
 function displayCard(model) {
   const facts = displayFacts(model);
   const res = index.models?.[model.toUpperCase()];
-  return { value: model, vendor: facts.vendor, title: facts.name, detail: sizeText(facts, res), more: dataText(facts.more), tags: [], picture: { ...facts, draw: facts.draw || drawnSize(res) } };
+  return { value: model, vendor: facts.vendor, title: facts.name, detail: sizeText(facts, res), more: dataText(facts.more), tags: [], picture: facts.photo && facts };
+}
+function photo([file, width, height], alt) {
+  const img = document.createElement("img");
+  img.src = PICTURES + file;
+  img.width = width;
+  img.height = height;
+  img.alt = alt;
+  return img;
 }
 function cardPicture(facts) {
   const box = document.createElement("span");
   box.className = "pic";
-  const image = ([file, width, height], alt, cls = "") => {
-    const img = document.createElement("img");
-    img.src = PICTURES + file;
-    img.width = width;
-    img.height = height;
-    img.alt = alt;
-    img.className = cls;
-    box.append(img);
-  };
-  if (facts.photo) {
-    image(facts.photo, t("Photo: {name}", { name: fullName(facts) }));
-    if (facts.circuit) image(facts.circuit, dataText(facts.more), "circuit");
-    return box;
+  box.append(photo(facts.photo, t("Photo: {name}", { name: fullName(facts) })));
+  if (facts.circuit) {
+    const circuit = photo(facts.circuit, dataText(facts.more));
+    circuit.className = "circuit";
+    box.append(circuit);
   }
-  const shape = document.createElement("span");
-  shape.className = facts.round ? "shape round" : "shape";
-  shape.style.width = facts.draw[0] * DRAWN_SCALE + "px";
-  shape.style.height = facts.draw[1] * DRAWN_SCALE + "px";
-  const logo = document.createElement("img");
-  logo.src = LOGO;
-  logo.width = logo.height = 38;
-  logo.alt = "";
-  shape.append(logo);
-  box.append(shape);
   return box;
 }
 function boardGroups(page, current, pick) {
   const known = Object.keys(index.cards?.boards || {});
   const place = (key) => (known.includes(key) ? known.indexOf(key) : known.length);
   const boards = Object.keys(index.boards).sort((a, b) => place(a) - place(b));
-  note(page, t("Tip: most boards have their name printed on them. The same board can look slightly different from one revision to the next. That is fine: the installer finds the chip revision by itself."));
+  note(page, fileWay() ? t("Tip: most boards have their name printed on them. The same board can look slightly different from one revision to the next. That is fine.")
+    : t("Tip: most boards have their name printed on them. The same board can look slightly different from one revision to the next. That is fine: the installer finds the chip revision by itself."));
   for (const [title, text, keys] of [
     [t("Panels with a display"), t("Board and display in one product, sorted by size."), boards.filter((key) => index.boards[key].display_model)],
     [t("Boards for a display of your choice"), t("You pick the display below."), boards.filter((key) => !index.boards[key].display_model)],
@@ -3094,7 +3311,7 @@ function boardGroups(page, current, pick) {
     if (!keys.length) continue;
     head(page, title);
     note(page, text);
-    cardGrid(page, title, keys.map(boardCard), current, pick);
+    cardGrid(page, title, boardCards(keys, current), current, pick);
   }
 }
 function displaysSorted(models) {
@@ -3108,14 +3325,20 @@ function cardGrid(parent, label, items, current, pick) {
   grid.setAttribute("role", "radiogroup");
   grid.setAttribute("aria-label", label);
   for (const item of items) {
-    const card = document.createElement("button");
-    card.type = "button";
+    const card = document.createElement(item.versions ? "div" : "button");
+    if (!item.versions) card.type = "button";
     card.className = item.picture ? "board pictured" : "board";
-    card.setAttribute("role", "radio");
-    card.setAttribute("aria-checked", String(item.value === current));
+    if (!item.versions) card.setAttribute("role", "radio");
+    card.setAttribute(item.versions ? "data-checked" : "aria-checked", String(item.value !== null && item.value === current));
     if (item.picture) {
       grid.classList.add("pictured");
       card.append(cardPicture(item.picture));
+    }
+    if (item.icon) {
+      grid.classList.add("ways");
+      const mark = document.createElement("i");
+      mark.innerHTML = icon(item.icon);
+      card.append(mark);
     }
     if (item.vendor) {
       const vendor = document.createElement("span");
@@ -3147,7 +3370,23 @@ function cardGrid(parent, label, items, current, pick) {
       }
       card.append(tags);
     }
-    card.addEventListener("click", () => pick(item.value));
+    if (item.versions) {
+      const select = document.createElement("select");
+      select.className = "version";
+      select.setAttribute("aria-label", t("Version of {name}", { name: item.title }));
+      if (item.value === null) select.append(new Option(t("Choose the version..."), ""));
+      for (const version of item.versions) select.append(new Option(version.text, version.value));
+      select.value = item.value ?? "";
+      select.addEventListener("change", () => pick(select.value));
+      card.insertBefore(select, card.querySelector(".tags"));
+      card.addEventListener("click", (event) => {
+        if (event.target === select || item.value !== null) return;
+        select.focus();
+        try {
+          select.showPicker?.();
+        } catch {}
+      });
+    } else card.addEventListener("click", () => pick(item.value));
     grid.append(card);
   }
   parent.append(grid);
@@ -3248,7 +3487,7 @@ function optionRow(parent, pkg, l, pinRow, label = readable(l.path), empty = t("
   const section = "package " + pkg;
   const preset = presetOf(pkg, l);
   let input;
-  if (l.type === "pin") input = pinRow(parent, label, section, section, l.path, preset);
+  if (l.type === "pin") input = pinRow(parent, label, section, section, l.path, preset, (l.choices || "").endsWith(ANY_PIN_MARK));
   else {
     const listed = l.choices && !l.choices.includes("..") ? l.choices.split(",") : null;
     const choices = listed && preset !== null && !listed.includes(preset) ? [...listed, preset] : listed;
@@ -3530,7 +3769,14 @@ function c6Load() {
     render();
   });
 }
+function c6FlashProblem(b) {
+  const r = c6Rules();
+  const have = b[r.flash_key] ?? r.flash_mb;
+  if (!r.flash_key || Number(have) >= r.offload_flash_mb) return null;
+  return new Message("Coprocessor (C6): our offload firmware needs {need} MB of flash, the coprocessor of this board has {have} MB", { need: r.offload_flash_mb, have });
+}
 function c6OffloadEntry(b) {
+  if (c6FlashProblem(b)) return null;
   const entry = c6Release?.offload?.versions?.[0];
   return entry && entry.minimal_url && (entry.buses || []).includes(hostedBus(b)) ? entry : null;
 }
@@ -3553,6 +3799,7 @@ function c6Problems(b) {
   if (!(choice in r.choices)) return [new Message("[{section}] {option}={value}: one of {choices}", { section: FLASHER, option: r.key, value: choice, choices: Object.keys(r.choices).join(", ") })];
   if (choice !== "keep" && !boardHasC6(b)) return [new Message("[{section}] {option}={value}: the board has no ESP32-C6 coprocessor", { section: FLASHER, option: r.key, value: choice })];
   if (c6Written(b) && !c6Reached) return [new Message("Coprocessor (C6): confirm that you can reach it over a serial connection (step {step})", { step: stepTitles()[0] })];
+  if (choice === "offload" && c6FlashProblem(b)) return [c6FlashProblem(b)];
   if (choice !== "keep" && c6Release && !c6Offered(b).includes(choice)) return [new Message("Coprocessor (C6): the C6 release has no {choice} image for this board's bus and pins", { choice })];
   return [];
 }
@@ -3595,8 +3842,9 @@ function c6Section(page) {
   head(page, t("Coprocessor (C6): which firmware it runs"));
   const bus = hostedBus(b);
   const details = {
-    keep: t("Nothing is written to the C6. No C6 step in the flash run."),
-    offload: t("One image for SDIO, SPI full duplex and SPI half duplex. The flash run installs it right after the corepackages: minimal image first, then the main image."),
+    keep: fileWay() ? t("Nothing is written to the C6.") : t("Nothing is written to the C6. No C6 step in the flash run."),
+    offload: fileWay() ? t("One image for SDIO, SPI full duplex and SPI half duplex. The panel installs it right after the corepackages: minimal image first, then the main image.")
+      : t("One image for SDIO, SPI full duplex and SPI half duplex. The flash run installs it right after the corepackages: minimal image first, then the main image."),
     stock: bus === "sdio" ? t("The variant for this board's bus.") : t("The variant for this board's bus whose C6 pins match the board file."),
   };
   if (!c6Release) note(page, t("Reading the C6 releases ..."));
@@ -3611,6 +3859,7 @@ function c6Section(page) {
     confirmRow(box, t("I can reach the coprocessor (ESP32-C6) of my board over a serial connection."), c6Reached, (on) => ((c6Reached = on), nextState()));
     page.append(box);
   }
+  if (c6FlashProblem(b)) note(page, shown(c6FlashProblem(b)));
   if (c6Release && !offered.includes("stock")) note(page, bus === "sdio" ? t("Stock: the C6 release has no image for this board's bus, so it is not offered.") : t("Stock: the C6 release has no image for this board's SPI pins, so it is not offered."));
   if (c6Release?.offload?.error && c6Release?.stock?.error) note(page, t("The C6 releases could not be read: {error}", { error: c6Release.offload.error }), "error");
   if (bus === "spi") {
@@ -3622,8 +3871,9 @@ function c6Section(page) {
     const data = ["spi_d0", "spi_d1", "spi_d2", "spi_d3"].slice(0, v.spi_lines).map((f, i) => `D${i} ${v[f]}`).join(", ");
     note(page, v.spi_lines > 1 ? t("Bus (from the board file): SPI half duplex, {count} data lines, mode {mode}", { count: v.spi_lines, mode: v.spi_mode }) : t("Bus (from the board file): SPI half duplex, {count} data line, mode {mode}", { count: v.spi_lines, mode: v.spi_mode }));
     note(page, t("C6 pins (from the board file): CLK {clk}, CS {cs}, data ready {dr}, {data}", { clk: v.spi_clk, cs: v.spi_cs, dr: v.spi_dr, data }));
-  } else note(page, t("Bus (from the board file): SDIO"));
-  note(page, t("Read-only here, set in the board file. The panel writes them after our image on the C6 (32 bytes); the C6 keeps them in its own NVS and starts the right bus from its first boot, the minimal image too."));
+  } else note(page, t("Connection to the C6: SDIO, 4-bit, on the P4's SDMMC controller"));
+  if (bus !== "sdio")
+    note(page, t("Read-only here, set in the board file. The panel writes them after our image on the C6 (32 bytes); the C6 keeps them in its own NVS and starts the right bus from its first boot, the minimal image too."));
 }
 async function languageLoad(link, language) {
   status(t("Panel language: {name}", { name: language.name }));
@@ -3715,6 +3965,7 @@ async function c6Install(link, p) {
   if (s.current === target) {
     progress(C6_BAR, 1, 1, t("C6 runs {version}", { version: target }));
     log("[c6] the C6 already runs " + target);
+    await call("c6_update_source", { path: "" });
     return;
   }
   log(`[c6] C6 runs ${s.current || "an unknown firmware"}, installing ${target}`);
@@ -3742,6 +3993,7 @@ async function c6Install(link, p) {
     if (s.current === target) {
       progress(C6_BAR, 100, 100, t("C6 up: {version}", { version: target }));
       log("[c6] the C6 runs " + target + (restarted >= 0 ? ", the panel restarted after it" : ""));
+      await call("c6_update_source", { path: "" });
       return;
     }
     if (started && restarted < 0 && s.latest === target) throw new Failed("C6 install ended on {version}, not {target} (the panel's log names why; the panel itself is installed, the C6 can be installed later from its C6 update)", { version: s.current || new Message("no version"), target });
@@ -4027,6 +4279,10 @@ function packageOptions(opts, build, b, c, choices, storages, pinRow) {
     if (preset && preset !== "-") input.placeholder = t("build default: {value}", { value: preset });
   }
   if (lists.length) note(opts, t("Optional for most devices: the USB host passes each device to the right driver by its interface type. With both lists empty, every device is accepted."));
+  if (c.name === USB_HOST) {
+    take(lines.filter((l) => l.path.endsWith(USB_FULL_SPEED_ONLY)));
+    usbPorts(opts, build, b);
+  }
   if (c.name === USB_WIFI) {
     infoRow(opts, t("Your adapter"), USB_WIFI_CHIPS.map(([chip, file]) => `${chip} (${file})`));
     note(opts, t("For information: the supported chips; each needs its firmware file."));
@@ -4054,7 +4310,9 @@ function packageOptions(opts, build, b, c, choices, storages, pinRow) {
     const kept = packagesKeptSafe();
     if (safe.checked) kept.add(c.name);
     else kept.delete(c.name);
-    packagesListSet(choices, packagesSelected(), kept);
+    const now = packagesSelected();
+    if (safe.checked) now.add(c.name);
+    packagesListSet(choices, now, kept);
   });
   const track = document.createElement("span");
   track.className = "track";
@@ -4113,19 +4371,43 @@ function flashOptions(opts, b, pinRow) {
   }
   if (spec.keys.includes("fmt")) row(opts, t("Format ({choices})", { choices: index.rules.key_help.fmt || "fmt" }), spec.section, path("fmt"));
 }
+function needsOf(build, hard, name, choices, core) {
+  const all = withDeps(build, [name], core, hard);
+  return choices.map((c) => c.name).filter((dep) => dep !== name && all.has(dep));
+}
+function neededBy(build, choices, selected, core) {
+  const [, hard] = treeRead(build.tree);
+  const titles = Object.fromEntries(choices.map((c) => [c.name, c.title]));
+  const users = {};
+  for (const name of selected) if (name in titles) for (const dep of needsOf(build, hard, name, choices, core)) (users[dep] ||= []).push(titles[name]);
+  return users;
+}
+function listDrop(build, choices, removed, core) {
+  const [, hard] = treeRead(build.tree);
+  const tiles = new Set(choices.map((c) => c.name));
+  const entries = listEntries();
+  const left = entries.filter((e) => tiles.has(entryName(e)) || !needsOf(build, hard, entryName(e), choices, core).some((dep) => removed.has(dep)));
+  if (left.length !== entries.length) set("packages", "list", left.join(",") || index.rules.packages.empty);
+}
+function usbDevices(build) {
+  const [, hard] = treeRead(build.tree);
+  return new Set((build.info.packages || []).map((c) => c.name).filter((name) => name !== USB_HOST && withDeps(build, [name], new Set(), hard).has(USB_HOST)));
+}
 function packageItems(build, b, choices) {
   const selected = packagesSelected();
   const core = coreNames(build, b);
   const advised = recommended(build, b);
+  const users = neededBy(build, choices, selected, core);
   const builtIn = coreNames(build, board(true)).some(cameraSensor);
   const items = choices.filter((c) => c.name !== CSI_CAMERA && !(builtIn && cameraSensor(c.name))).map((c) => {
     const missing = c.needs.filter((need) => !core.includes(need.name));
     let note = "";
     let kind = "";
     if (missing.length) [note, kind] = [t("Needs {hardware}: not on this board", { hardware: missing.map((need) => hardwareTitles()[need.name] || need.label).join(", ") }), "off"];
+    else if (users[c.name]) [note, kind] = [t("Needed by {packages}", { packages: users[c.name].join(", ") }), ""];
     else if (c.name === SD_STORAGE) [note, kind] = [t("On an SPI adapter"), ""];
     else if (advised.has(c.name)) [note, kind] = [t("Recommended"), "rec"];
-    return { key: c.name, title: c.title, group: c.group, on: selected.has(c.name), off: missing.length > 0, note, kind, choice: c };
+    return { key: c.name, title: c.title, group: c.group, on: selected.has(c.name) || !!users[c.name], off: missing.length > 0, locked: !!users[c.name], note, kind, choice: c };
   });
   if (flashSpec()) items.push({ key: FLASH_TITLE, title: FLASH_TITLE, group: FLASH_GROUP, on: !!(flashTicked() || flashStored()), off: false, note: "", kind: "", flash: true });
   const own = coreNames(build, board(true));
@@ -4166,8 +4448,11 @@ function packageToggle(build, b, choices, item, on) {
   }
   const now = packagesSelected();
   const kept = packagesKeptSafe();
-  if (on) now.add(item.key);
-  else {
+  if (on) {
+    now.add(item.key);
+    for (const dep of needsOf(build, treeRead(build.tree)[1], item.key, choices, coreNames(build, b))) now.add(dep);
+  } else {
+    if (item.key === USB_HOST) set(FLASHER, USB_FS_KEY, null);
     now.delete(item.key);
     kept.delete(item.key);
     moreOpen.delete(item.key);
@@ -4186,6 +4471,7 @@ function packageToggle(build, b, choices, item, on) {
   }
   packagesListSet(choices, now, kept);
   if (on) addressesDefault(build);
+  else listDrop(build, choices, new Set([item.key]), coreNames(build, b));
   if (on && setupNeeded(build, b, { ...item, on: true })) setupOpen = item.key;
   render();
 }
@@ -4245,7 +4531,11 @@ function packageBrowser(page, build, b, choices, pinRow) {
       set("package " + name, FEATURES_PATH, null);
       for (const l of build.info.catalog[name] || []) if (!securityOption(l)) set("package " + name, l.path, null);
     }
-    packagesListSet(choices, recommended(build, b), new Set());
+    const before = packagesSelected();
+    const advised = recommended(build, b);
+    packagesListSet(choices, advised, new Set());
+    listDrop(build, choices, new Set([...before].filter((name) => !advised.has(name))), coreNames(build, b));
+    set(FLASHER, USB_FS_KEY, null);
     addressesDefault(build);
     setupOpen = null;
     render();
@@ -4259,16 +4549,17 @@ function packageBrowser(page, build, b, choices, pinRow) {
   const cards = document.createElement("div");
   cards.className = "pkg-cards";
   if (!search && packageGroup === FLASH_GROUP) {
-    const sectionOf = (key) => DRIVER_SECTIONS.find(([, test]) => test(key))[0];
+    const devices = usbDevices(build);
+    const sectionOf = (key) => DRIVER_SECTIONS.find(([, test]) => test(key, devices))[0];
     for (const [name] of DRIVER_SECTIONS) {
       const inSection = shown.filter((i) => sectionOf(i.key) === name);
       if (!inSection.length) continue;
       const [box, body] = optBox(pane, driverSectionTitles()[name], `${inSection.filter((i) => i.on).length}/${inSection.length}`, driverSectionsOpen.has(name));
       box.addEventListener("toggle", () => (box.open ? driverSectionsOpen.add(name) : driverSectionsOpen.delete(name)));
-      const grid = document.createElement("div");
-      grid.className = "pkg-cards";
-      for (const item of inSection) grid.append(packageCard(build, b, choices, item, pinRow, false));
-      body.append(grid);
+      const cardOf = (item) => packageCard(build, b, choices, item, pinRow, false);
+      if (name === "USB") usbSection(body, build, b, choices, inSection, cardOf);
+      else if (name === "Gamepad UI") gamepadUiSection(body, build, inSection, cardOf);
+      else cardsOf(body, inSection, cardOf);
     }
   } else for (const item of shown) cards.append(packageCard(build, b, choices, item, pinRow, search || packageGroup === TICKED));
   if (!shown.length) {
@@ -4281,6 +4572,80 @@ function packageBrowser(page, build, b, choices, pinRow) {
   shell.append(nav, pane);
   page.append(shell);
   setupDialog(build, b, choices, items, pinRow);
+}
+function cardsOf(parent, items, cardOf) {
+  const grid = document.createElement("div");
+  grid.className = "pkg-cards";
+  for (const item of items) grid.append(cardOf(item));
+  parent.append(grid);
+  return grid;
+}
+function dependents(parent) {
+  const box = document.createElement("div");
+  box.className = "pkg-deps";
+  parent.append(box);
+  return box;
+}
+function usbSection(body, build, b, choices, items, cardOf) {
+  const host = items.find((i) => i.key === USB_HOST);
+  const devices = items.filter((i) => i !== host);
+  const [, hard] = treeRead(build.tree);
+  const core = coreNames(build, b);
+  const parentOf = (key) => (hard[key] || []).find((dep) => devices.some((i) => i.key === dep)) || USB_HOST;
+  const also = (item) => {
+    const own = (hard[item.key] || []).filter((dep) => !/^(lib_|comp_)|\|/.test(dep) && !core.includes(dep) && dep !== parentOf(item.key) && dep !== USB_HOST);
+    return item.note || !own.length ? item : { ...item, note: t("Also needs {packages}", { packages: own.map((dep) => build.info.titles?.[dep] || dep).join(", ") }) };
+  };
+  note(body, t("Every USB device runs through USB host. Ticking a device turns USB host on."));
+  if (host) {
+    cardsOf(body, [host], cardOf).classList.add("base");
+    if (host.on) usbPorts(body, build, b);
+  }
+  const branch = (parent, key) => {
+    const own = devices.filter((i) => parentOf(i.key) === key);
+    const box = dependents(parent);
+    const single = own.filter((i) => !devices.some((d) => parentOf(d.key) === i.key));
+    if (single.length) cardsOf(box, single.map(also), cardOf);
+    for (const item of own.filter((i) => !single.includes(i))) {
+      cardsOf(box, [also(item)], cardOf);
+      branch(box, item.key);
+    }
+  };
+  if (devices.length) branch(body, USB_HOST);
+}
+function usbPorts(parent, build, b) {
+  const box = document.createElement("div");
+  box.className = "usb-ports";
+  parent.append(box);
+  const speed = (build.info.catalog[USB_HOST] || []).find((l) => l.path.endsWith(USB_FULL_SPEED_ONLY));
+  if (speed) {
+    const section = "package " + USB_HOST;
+    head(box, t("High-speed port"));
+    cardGrid(box, t("High-speed port"), [
+      { value: "false", title: t("High speed (480 Mbit/s)"), detail: t("For USB sticks, cameras and dongles. Behind a hub on this port only high-speed devices run: no keyboards, gamepads or USB speakers."), tags: [] },
+      { value: "true", title: t("Full speed (12 Mbit/s)"), detail: t("Every device runs, also keyboards, gamepads and USB speakers behind a hub. USB sticks are slow, cameras that need high speed do not run."), tags: [] },
+    ], coreNorm(get(section, speed.path) ?? speed.default), (v) => (set(section, speed.path, v === coreNorm(speed.default) ? null : v), render()));
+  }
+  const own = String(ownBoard()[USB_FS_KEY] ?? USB_FS_PINS_BUILD).toUpperCase();
+  const current = String(b[USB_FS_KEY] ?? USB_FS_PINS_BUILD).toUpperCase();
+  const used = new Set([...(index.rules.board_pins[get(FLASHER, "board")] || []), ...Object.keys(userPins(pinPathsOf(build.info.catalog))).map(Number)]);
+  const details = {
+    "24_25": t("Both ports are USB hosts (dual host). For keyboards, gamepads, receivers and USB speakers. The chip's own USB console (USB-JTAG) uses the same pins and is off after the install."),
+    "26_27": t("Both ports are USB hosts (dual host). For keyboards, gamepads, receivers and USB speakers."),
+    NONE: t("Only the high-speed port is a USB host. The chip's own USB console (USB-JTAG) stays usable."),
+  };
+  const items = Object.keys(USB_FS_PINS).filter((key) => key === own || key === current || !USB_FS_GPIOS[key].some((n) => used.has(n))).map((key) => ({
+    value: key, title: key === "NONE" ? t("Off") : t("On, {pins}", { pins: "GPIO" + USB_FS_GPIOS[key].join("/") }), detail: details[key], tags: key === own ? [t("Default")] : [],
+  }));
+  head(box, t("Full-speed port"));
+  cardGrid(box, t("Full-speed port"), items, current, (v) => (set(FLASHER, USB_FS_KEY, v === own ? null : v), render()));
+}
+function gamepadUiSection(body, build, pads, cardOf) {
+  const [, hard] = treeRead(build.tree);
+  note(body, t("Shows the gamepad and its pressed buttons on the panel's screen. The gamepad itself works without it."));
+  const groups = new Set(pads.flatMap((i) => (hard[i.key] || []).filter((group) => group.includes("|"))));
+  for (const group of groups) note(body, t("Needs one of: {packages}", { packages: group.split("|").map((name) => build.info.titles?.[name] || name).join(", ") }));
+  cardsOf(body, pads, cardOf);
 }
 function packageCard(build, b, choices, item, pinRow, withGroup) {
   const card = document.createElement("div");
@@ -4395,11 +4760,50 @@ function confirmRow(parent, text, on, change) {
   parent.append(label);
 }
 function nextState() {
-  $("next").disabled = busy || step === STEP_ICONS.length - 1 || (step === 0 && !!index && c6Written(board()) && !c6Reached);
+  $("next").disabled = busy || step === LAST_STEP || (step === 0 && !!index && c6Written(board()) && !c6Reached);
+}
+function wayPage() {
+  const box = document.createElement("div");
+  const title = document.createElement("h3");
+  title.className = "step-title";
+  title.textContent = t("How do you want to install P4NOS?");
+  box.append(title);
+  note(box, t("Two ways. Choose the one that fits your device, the next steps follow from it."), "step-lead");
+  const choose = (next, file) => {
+    if (next !== way) {
+      if (way && index) status("", "");
+      [step, alphaRead, updateShown, updateBuild] = [0, false, null, null];
+    }
+    way = next;
+    wayFile = file;
+    render();
+  };
+  cardGrid(box, t("How do you want to install P4NOS?"), [
+    { value: false, icon: "usb", title: t("Over USB"), detail: t("For a new board or a fresh start. The board is connected to this computer with a USB cable. Everything on it is erased."),
+      tags: [t("Chrome or Edge on a computer"), t("USB cable")] },
+    { value: true, icon: "file", title: t("With an update file"), detail: t("For a device that already runs P4NOS or official ESPHome. This page makes a file and saves it. You then give the file to the device, without a cable."),
+      tags: [t("Every browser, phone too"), t("No cable")] },
+  ], wayFile || (way === WAY_USB ? false : undefined), (file) => file !== wayFile || !way ? choose(file ? null : WAY_USB, file) : null);
+  if (wayFile) {
+    head(box, t("What runs on the device now?"));
+    const steps = (next) => t("{count} steps", { count: WAY_STEPS[next].length });
+    cardGrid(box, t("What runs on the device now?"), [
+      { value: WAY_PANEL, icon: "refresh", title: "P4NOS", detail: t("The panel gets the new version. Its settings stay."), tags: [steps(WAY_PANEL)] },
+      { value: WAY_ESPHOME, icon: "swap", title: t("Official ESPHome"), detail: t("The device changes to P4NOS. ESPHome is gone afterwards. Network, passwords and packages come from what you enter here."), tags: [steps(WAY_ESPHOME)] },
+    ], way, (next) => choose(next, true));
+    note(box, t("Nothing yet, or something else? Then install over USB."));
+  }
+  const foot = document.createElement("div");
+  foot.className = "foot";
+  foot.append(document.createElement("span"));
+  button(foot, t("Continue"), () => ((wayOpen = false), render(), window.scrollTo(0, 0)), !way, "");
+  $("alpha").replaceChildren(box, foot);
 }
 function alphaPage() {
   const points = [
-    [t("Everything on the board is erased."), t("The installer deletes the whole flash first. What was on it is gone unless you have your own copy.")],
+    way === WAY_PANEL ? [t("The settings of the panel stay."), t("The panel checks the file before it writes anything. If the update fails after that, you may have to install P4NOS again over USB.")]
+      : way === WAY_ESPHOME ? [t("ESPHome on the device is replaced."), t("There is no way back over the network. To get ESPHome back, you flash it over USB.")]
+      : [t("Everything on the board is erased."), t("The installer deletes the whole flash first. What was on it is gone unless you have your own copy.")],
     [t("Coprocessor firmware (ESP32-C6): only with a serial connection to it."), t("On many boards an ESP32-C6 sits next to the ESP32-P4 and does Wi-Fi and Bluetooth. For this coprocessor we also develop a firmware of our own: it takes the Bluetooth work off the P4, so Bluetooth gamepads and audio run better beside demanding apps such as the emulators. The firmware works, but writing it to the coprocessor is still being tested. If that fails, Wi-Fi and Bluetooth are gone until you flash the coprocessor over its own serial pins. If you cannot reach them, leave its firmware as it is.")],
     [t("Tested on few boards so far."), t("Not every board and display on the list has been tried by us. We are looking for people who test on other boards and send a log with what they find.")],
     [t("Things will change."), t("A new version can need a new installation. Save your settings before.")],
@@ -4407,8 +4811,8 @@ function alphaPage() {
     [t("A private project."), t("P4NOS is not a product of Espressif, ESPHome, Home Assistant or a board maker.")],
   ];
   const beta = [
-    t("Next: firmware updates over the network (OTA). We are working on this system again"),
-    t("Next: switching from official ESPHome to P4NOS over the network (OTA)"),
+    t("Built, still to be tested: firmware updates over the network (OTA)"),
+    t("Built, still to be tested: switching from official ESPHome to P4NOS over the network (OTA)"),
     t("More tests of the safe mode"),
     t("A lot of bug fixing and testing"),
     t("More tests on devices we do not own. Several with different displays and chip revisions are covered already"),
@@ -4442,65 +4846,68 @@ function alphaPage() {
   box.append(list(points), next, list(beta.map((text) => ["", text])));
   const foot = document.createElement("div");
   foot.className = "foot";
-  foot.append(document.createElement("span"));
+  button(foot, t("Back"), () => ((wayOpen = true), render(), window.scrollTo(0, 0)), false, "ghost");
   const start = button(foot, t("Accept and start the setup"), () => {
-    alphaAccepted = true;
+    alphaAccepted = way;
     render();
     window.scrollTo(0, 0);
   }, !alphaRead, "");
-  confirmRow(box, t("I have read this. I know that the flash is erased and that I install an alpha version at my own risk."), alphaRead, (on) => {
+  confirmRow(box, way === WAY_PANEL ? t("I have read this. I know that I install an alpha version at my own risk.")
+    : way === WAY_ESPHOME ? t("I have read this. I know that ESPHome is replaced and that I install an alpha version at my own risk.")
+    : t("I have read this. I know that the flash is erased and that I install an alpha version at my own risk."), alphaRead, (on) => {
     alphaRead = on;
     start.disabled = !on;
   });
   $("alpha").replaceChildren(box, foot);
 }
 function render() {
-  document.querySelector("main").classList.toggle("alone", !alphaAccepted);
+  const ready = !wayOpen && alphaAccepted === way;
+  document.querySelector("main").classList.toggle("alone", !ready);
   sourceBox();
-  $("alpha").style.display = alphaAccepted ? "none" : "";
-  for (const id of ["band", "step", "logbar", "foot", "summary"]) $(id).style.display = alphaAccepted ? "" : "none";
-  if (!alphaAccepted) {
-    alphaPage();
+  $("alpha").style.display = ready ? "none" : "";
+  for (const id of ["band", "step", "logbar", "foot", "summary"]) $(id).style.display = ready ? "" : "none";
+  if (!ready) {
+    if (wayOpen) wayPage();
+    else alphaPage();
     textDirections();
     return;
   }
-  const steps = stepTitles().map(shown);
+  const titles = stepTitles().map(shown);
+  const at = WAY_STEPS[way].indexOf(step);
+  const steps = WAY_STEPS[way].map((n) => titles[n]);
   $("steps").replaceChildren(...steps.map((name, i) => {
     const li = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    const state = i < step ? "done" : i === step ? "current" : "open";
+    const state = i < at ? "done" : i === at ? "current" : "open";
     button.className = "crumb " + state;
-    if (i === step) button.setAttribute("aria-current", "step");
+    if (i === at) button.setAttribute("aria-current", "step");
     button.disabled = busy;
     const mark = document.createElement("i");
-    mark.innerHTML = icon(STEP_ICONS[i]);
+    mark.innerHTML = icon(fileWay() && WAY_STEPS[way][i] === LAST_STEP ? "file" : STEP_ICONS[WAY_STEPS[way][i]]);
     const text = document.createElement("span");
     const label = document.createElement("strong");
     label.textContent = name;
     const small = document.createElement("small");
-    small.textContent = i === step ? t("in progress") : t("step {number}", { number: i + 1 });
+    small.textContent = i === at ? t("in progress") : t("step {number}", { number: i + 1 });
     text.append(label, small);
     button.append(mark, text);
     button.title = name;
-    button.addEventListener("click", () => {
-      step = i;
-      render();
-    });
+    button.addEventListener("click", () => stepTo(i));
     li.append(button);
     return li;
   }));
-  $("step-fill").style.width = (steps.length > 1 ? (step / (steps.length - 1)) * 100 : 100) + "%";
-  $("step-count").textContent = t("Step {number} of {count}: {title}", { number: step + 1, count: steps.length, title: steps[step] });
-  $("step-title").textContent = steps[step];
+  $("step-fill").style.width = (at / (steps.length - 1)) * 100 + "%";
+  $("step-count").textContent = t("Step {number} of {count}: {title}", { number: at + 1, count: steps.length, title: steps[at] });
+  $("step-title").textContent = steps[at];
   $("expert-switch").hidden = !EXPERT_STEPS.includes(step);
   $("expert").checked = expert;
   $("step-lead").textContent = stepLeads()[step];
   $("lang").disabled = busy;
   $("load").disabled = busy;
-  $("back").disabled = busy || step === 0;
+  $("back").disabled = busy;
   nextState();
-  $("next").hidden = step === steps.length - 1;
+  $("next").hidden = step === LAST_STEP;
   const page = $("page");
   page.replaceChildren();
   if (step !== 3) {
@@ -4517,7 +4924,13 @@ function stepPage(page, build) {
   const catalog = build.info.catalog;
   if (step === 0) {
     head(page, t("Select a board"));
-    boardGroups(page, get(FLASHER, "board"), (v) => ((c6Reached = c6Reached && v === get(FLASHER, "board")), set(FLASHER, "board", v), set(FLASHER, "camera", null), c6Drop(),index.boards[v]?.display_model && set(FLASHER, "display", null), index.boards[v] && networkStore(networkSettings(), interfacesOf(board())), render()));
+    boardGroups(page, get(FLASHER, "board"), (v) => ((c6Reached = c6Reached && v === get(FLASHER, "board")), set(FLASHER, "board", v), set(FLASHER, "camera", null), set(FLASHER, USB_FS_KEY, null), c6Drop(),index.boards[v]?.display_model && set(FLASHER, "display", null), displayPinsDrop(build), index.boards[v] && networkStore(networkSettings(), interfacesOf(board())), render()));
+    if (boardFacts(get(FLASHER, "board") || "").psram_mb === 16) {
+      const box = document.createElement("div");
+      box.className = "alpha c6";
+      note(box, t("A board with 16 MB PSRAM is limited: not as many apps and services can run at the same time as with 32 MB. Install only what you need."), "");
+      page.append(box);
+    }
     boardInfo(page);
     const own = ownBoard();
     head(page, t("Display"));
@@ -4527,12 +4940,14 @@ function stepPage(page, build) {
       note(page, t("The board has no display of its own: choose the connected display."));
       const offered = displayChoices(build);
       const current = get(FLASHER, "display");
-      cardGrid(page, t("Display"), displaysSorted(current && !offered.includes(current) ? [...offered, current] : offered).map(displayCard), current, (v) => (set(FLASHER, "display", v), render()));
+      cardGrid(page, t("Display"), displaysSorted(current && !offered.includes(current) ? [...offered, current] : offered).map(displayCard), current, (v) => (set(FLASHER, "display", v), displayPinsDrop(build), render()));
+      if (way !== WAY_PANEL) displayPinRows(page, build);
     } else note(page, t("Choose a board first."));
-    row(page, t("Rotation (empty: the board's {rotation})", { rotation: own.lvgl_rotation || "0" }), FLASHER, "rotation", { choices: ROTATIONS });
+    if (way !== WAY_PANEL) row(page, t("Rotation (empty: the board's {rotation})", { rotation: own.lvgl_rotation || "0" }), FLASHER, "rotation", { choices: ROTATIONS });
     languageSection(page, build);
+    if (way === WAY_PANEL) cameraSection(page);
     c6Section(page);
-    note(page, t("Photos: Waveshare (github.com/waveshareteam, Apache-2.0) and Guition (with permission). Screens show the P4NOS start picture. Displays without a photo are drawn to scale."), "muted credits");
+    note(page, t("Photos by the makers: Guition, Waveshare, Elecrow, DFRobot, Raspberry Pi (CC BY-SA 4.0), Ebyte, Luckfox, BuyDisplay, Amelin, Espressif, VIEWE, Adafruit, Makerfabs, Olimex, OSPTEK, LilyGO, M5Stack, Seeed Studio"), "muted credits");
   } else if (step === 1) {
     head(page, t("Hostname"));
     for (const [key, limit, onOff] of index.rules.identity) {
@@ -4564,12 +4979,14 @@ function stepPage(page, build) {
   } else if (step === 3) {
     const b = board();
     presets = boardPresets(build, b);
-    const pinRow = (parent, label, section, owner, key, preset = null) => {
+    const pinRow = (parent, label, section, owner, key, preset = null, anyPin = false) => {
       const current = get(section, key) ?? preset ?? undefined;
       const free = freePins(b, catalog, owner, key, current);
       const keep = (v) => (set(section, key, v === "" || v === preset ? null : v), render());
       if (!free) return row(parent, label, section, key, { fallback: preset ?? "", onChange: keep });
-      return row(parent, label, section, key, { choices: pinChoices(free, current), empty: t("choose a free pin..."), fallback: preset ?? "", onChange: keep });
+      const choices = [...pinChoices(free, current), ...(anyPin ? expanderPins(build, b, owner, key) : [])];
+      if (EXPANDER_PIN.test(current ?? "") && !choices.includes(current)) choices.push(current);
+      return row(parent, label, section, key, { choices, text: (c) => pinText(build, c), empty: t("choose a free pin..."), fallback: preset ?? "", onChange: keep });
     };
     boardBox(page, build, b);
     const rules = index.rules.packages;
@@ -4599,7 +5016,8 @@ function stepPage(page, build) {
         const repoTitle = document.createElement("strong");
         repoTitle.textContent = shown(rules.repository_label);
         const repoSmall = document.createElement("small");
-        repoSmall.textContent = t("{url}; off: no package install after the flash, the list stays saved on the panel", { url: rules.repository.url });
+        repoSmall.textContent = fileWay() ? t("{url}; off: no packages are installed, the list stays saved on the panel", { url: rules.repository.url })
+          : t("{url}; off: no package install after the flash, the list stays saved on the panel", { url: rules.repository.url });
         repoLabel.append(repoBox, repoTitle, repoSmall);
         page.append(repoLabel);
       }
@@ -4627,9 +5045,10 @@ function stepPage(page, build) {
       const installs = new Set([...packagesWithDeps(build, b), ...boardAudio(b, build)[1]]);
       head(page, t("Options of the board's and the dependency packages"));
       note(page, t("Prefilled with the board file's values, else the build's defaults. A value you change here replaces the board's."), "muted");
+      const shown = new Set(displayPinRowsOf(build).map(([section, path]) => `${section}\t${path}`));
       for (const [pkg, lines] of Object.entries(catalog).sort()) {
         if (!installs.has(pkg) || ticked.has(pkg)) continue;
-        const lineList = lines.filter((l) => !securityOption(l)).sort((x, y) => Number(!!y.basic) - Number(!!x.basic));
+        const lineList = lines.filter((l) => !securityOption(l) && !shown.has(`package ${pkg}\t${l.path}`)).sort((x, y) => Number(!!y.basic) - Number(!!x.basic));
         if (!lineList.length) continue;
         const fromBoard = Object.keys(presets[pkg] || {}).length;
         const count = lineList.length;
@@ -4639,6 +5058,8 @@ function stepPage(page, build) {
     }
   } else if (step === 4) {
     storageStep(page, build);
+  } else if (fileWay()) {
+    updateStep(page, build);
   } else {
     const check = document.createElement("button");
     check.type = "button";
@@ -4684,13 +5105,15 @@ function stepPage(page, build) {
     const flash = document.createElement("button");
     flash.type = "button";
     flash.textContent = t("Connect and flash");
-    const flashState = () => (flash.disabled = busy || !("serial" in navigator) || sourceProblems().length > 0);
+    const c6Open = c6Problems(board());
+    const flashState = () => (flash.disabled = busy || !("serial" in navigator) || sourceProblems().length > 0 || c6Open.length > 0);
     flashState();
     flash.addEventListener("click", flashRun);
     sourceConfirm(page, flashState);
     const actions = document.createElement("p");
     actions.className = "actions";
     actions.append(check, planButton, flash);
+    for (const problem of c6Open) note(page, shown(problem), "error");
     page.append(actions);
     if (!("serial" in navigator)) note(page, t("This browser has no Web Serial: use Chrome or Edge on a desktop."), "error");
     const phases = document.createElement("div");
@@ -4718,18 +5141,26 @@ $("lang").addEventListener("change", async () => {
   render();
 });
 $("expert").addEventListener("change", () => ((expert = $("expert").checked), render()));
-$("back").addEventListener("click", () => ((step = Math.max(0, step - 1)), render()));
-$("next").addEventListener("click", () => ((step = Math.min(STEP_ICONS.length - 1, step + 1)), render()));
+function stepTo(at) {
+  if (at < 0) wayOpen = true;
+  else step = WAY_STEPS[way][Math.min(at, WAY_STEPS[way].length - 1)];
+  updateShown = null;
+  render();
+}
+$("back").addEventListener("click", () => stepTo(WAY_STEPS[way].indexOf(step) - 1));
+$("next").addEventListener("click", () => stepTo(WAY_STEPS[way].indexOf(step) + 1));
+function saveAs(parts, name, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(parts, { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 $("save").addEventListener("click", () => {
   if (index && shownBuild()) packagesDefault(shownBuild());
   const language = index && shownBuild() && languageFor(shownBuild(), board());
   if (language) set(FLASHER, LANGUAGE, language.code);
-  const blob = new Blob([improvWrite(sections)], { type: "text/plain" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = (get("identity", "name") || "settings") + ".improv";
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveAs([improvWrite(sections)], (get("identity", "name") || "settings") + ".improv", "text/plain");
 });
 $("load").addEventListener("click", () => $("load-file").click());
 $("load-file").addEventListener("change", async (event) => {
@@ -4737,6 +5168,7 @@ $("load-file").addEventListener("change", async (event) => {
   if (!file) return;
   sections = improvRead(await file.text());
   c6Reached = false;
+  updateShown = null;
   event.target.value = "";
   const name = get(FLASHER, "board");
   if (index?.boards[name]) c6Drop();
@@ -4748,12 +5180,119 @@ $("load-file").addEventListener("change", async (event) => {
 function shownBuild() {
   return builds[index?.builds.find((b) => builds[b.name])?.name];
 }
+function rangeMessage([low, high]) {
+  if (!low && high !== null) return new Message("below {next}", { next: revText(high + 1) });
+  return high === null ? new Message("{revision} and above", { revision: revText(low) }) : new Message("{revision} up to below {next}", { revision: revText(low), next: revText(high + 1) });
+}
+function marked(parent, text) {
+  parent.dir = "auto";
+  for (const part of text.split(/(\*\*.+?\*\*|`.+?`)/)) {
+    const tag = part.startsWith("**") ? "b" : part.startsWith("`") ? "code" : null;
+    if (!tag) {
+      parent.append(part);
+      continue;
+    }
+    const el = document.createElement(tag);
+    el.textContent = part.replace(/^(\*\*|`)|(\*\*|`)$/g, "");
+    parent.append(el);
+  }
+  return parent;
+}
+function updateUse(page) {
+  const list = (title, items) => {
+    const box = document.createElement("div");
+    const name = document.createElement("h5");
+    name.textContent = title;
+    const ol = document.createElement("ol");
+    for (const text of items) ol.append(marked(document.createElement("li"), text));
+    box.append(name, ol);
+    return box;
+  };
+  const grid = document.createElement("div");
+  grid.className = "use";
+  head(page, t("What to do with the file"));
+  page.append(grid);
+  if (way === WAY_PANEL) {
+    grid.append(list(t("On the panel"), [
+      t("Copy the file to a storage of the panel: SD card, USB stick or a network share."),
+      t("Open **Settings > System > Updates**."),
+      t("Under **Update from a file**: choose the file, **Check file**, then **Update now**."),
+      t("Turn on **Restore my packages afterwards**, so that the panel installs your packages again by itself. Then **Start update**."),
+    ]), list(t("Or in the browser"), [
+      t("On the panel, open **Settings > System > Updates** and turn on **Restore my packages afterwards**, so that it installs your packages again by itself."),
+      t("Open the web page of the panel."),
+      t("In the card **Packages** choose **Upload update file** and pick the file."),
+      t("Confirm. The panel restarts by itself."),
+    ]));
+    note(page, t("Does the panel refuse the file? Check board, display, language and camera here; with a built-in camera also try the other answer. If it still does not fit, install once over USB."));
+    marked(note(page, ""), t("No **Updates** in the settings? Then the P4NOS on the panel is too old for an update file: install once over USB."));
+    return;
+  }
+  grid.append(list(t("In the browser"), [
+    t("Open the web page of your ESPHome device."),
+    t("Under **OTA Update** choose the file and start the upload."),
+  ]), list(t("Or with the ESPHome command"), ["`esphome upload my-device.yaml --file p4nos-update-....bin`"]));
+  marked(note(page, ""), t("The file only fits when your ESPHome configuration has `flash_size: 16MB` or more and the device was flashed over USB with it. ESPHome's default is 4MB: then the device refuses the file, install over USB instead."));
+  note(page, t("The device restarts several times and sets itself up. Leave it switched on. It then connects with the network you entered and installs your packages."));
+  marked(note(page, ""), t("**The file holds your passwords: do not pass it on.**"));
+}
+function updateStep(page, build) {
+  head(page, t("Which chip revision does the device have?"));
+  marked(note(page, "", "find"), way === WAY_PANEL
+    ? t("You find it on the panel: **Settings > System > Network and system**, line **Chip**, for example `ESP32-P4 v1.3`. A panel without a display writes it into its log: `ESP32 Chip: ESP32-P4 rev1.3`.")
+    : t("You find it in the log of your ESPHome device, near the top: `ESP32 Chip: ESP32-P4 rev1.3`. ESPHome writes this line since version 2026.1."));
+  const ranges = effectiveRanges(index.builds);
+  const offered = index.builds.filter((b) => builds[b.name]).sort((a, b) => a.min - b.min);
+  cardGrid(page, t("Which chip revision does the device have?"), offered.map((b) => ({ value: b.name, title: shown(rangeMessage(ranges[b.name])), detail: "", tags: [] })), updateBuild, (name) => {
+    if (busy) return;
+    updateBuild = name;
+    updateShown = null;
+    render();
+  });
+  const open = way !== WAY_PANEL ? [] : !index.boards[get(FLASHER, "board")] ? [new Message("no board chosen")] : [...displayProblems(build), ...languageProblems(build, board())];
+  for (const problem of open) note(page, shown(problem), "error");
+  const actions = document.createElement("p");
+  actions.className = "actions";
+  const create = button(actions, t("Create update file"), updateCreate, false, "");
+  const state = () => (create.disabled = busy || !builds[updateBuild] || open.length > 0 || sourceProblems().length > 0);
+  state();
+  sourceConfirm(page, state);
+  page.append(actions);
+  if (updateShown) note(page, shown(updateShown[1]), "status " + updateShown[0]);
+  updateUse(page);
+}
+async function updateCreate() {
+  const build = builds[updateBuild];
+  const show = (kind, text) => ((updateShown = [kind, text]), render());
+  busy = true;
+  show("busy", new Message("The files of the build are loaded..."));
+  let result;
+  try {
+    const [problems, file, name] = waySettings(() => {
+      const b = board();
+      if (way === WAY_ESPHOME) {
+        packagesDefault(build);
+        haKeyFill(build, b);
+      }
+      const found = checkAll(build, !!c6Choice());
+      return [found, found.length ? null : updateFile(build, b),
+        ["p4nos-update", get(FLASHER, "board"), b.display_model, build.info.firmware_id.toString(16).padStart(8, "0")].filter(Boolean).join("-").toLowerCase() + ".bin"];
+    });
+    if (problems.length) result = ["error", joined(problems, "; ")];
+    else {
+      const parts = await file;
+      saveAs(parts, name, "application/octet-stream");
+      result = ["ok", new Message("{file}, {size} MB: saved", { file: name, size: (parts.reduce((n, p) => n + p.length, 0) / 1048576).toFixed(1) })];
+    }
+  } catch (err) {
+    result = ["error", err];
+  }
+  busy = false;
+  show(...result);
+}
 function buildsText() {
   const ranges = effectiveRanges(index.builds);
-  const list = index.builds.map((b) => {
-    const [low, high] = ranges[b.name];
-    return [b.name + " ", (high === null ? new Message("{revision} and above", { revision: revText(low) }) : new Message("{revision} up to below {next}", { revision: revText(low), next: revText(high + 1) }))];
-  });
+  const list = index.builds.map((b) => [b.name + " ", rangeMessage(ranges[b.name])]);
   return list.length ? joined(list, ", ") : new Message("none");
 }
 

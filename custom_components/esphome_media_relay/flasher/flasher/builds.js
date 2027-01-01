@@ -219,8 +219,48 @@ export function buildInfo(name, { manifest, tree, header, listing, wifiSavedMax 
   return {
     name, chip_id: chipId, min: low, max: high, catalog: optionsCatalog(manifest), displays: displayModels(manifest),
     installable: installablePackages(manifest), core, packages: packageChoices(manifest, tree, rules), features, titles, languages, files,
-    wifi_saved_max: wifiSavedMax,
+    wifi_saved_max: wifiSavedMax, firmware_id: firmwareId(manifest),
   };
+}
+
+export function firmwareId(manifest) {
+  const ids = new Set(manifest.map((item) => item.abi));
+  const [id] = ids;
+  if (ids.size !== 1 || !Number.isInteger(id)) throw new Error("the build's package manifest names no single firmware id");
+  return id;
+}
+
+const UPDATE_SECTOR = 4096;
+const UPDATE_FILE_MAGIC = 0x46555345;
+const UPDATE_FILE_END_MAGIC = 0x45555345;
+const UPDATE_FILE_VERSION = 1;
+const UPDATE_NAMES_MAX = 3072;
+const UPDATE_SETUP_MAX = 128 * 1024;
+
+export async function updateFileOf({ id, min, max, firmware, table, tree, names, bundle, diskNeed, setup }) {
+  const sectors = (size) => Math.ceil(size / UPDATE_SECTOR) * UPDATE_SECTOR;
+  const list = new TextEncoder().encode(names.join(","));
+  const settings = new TextEncoder().encode(setup);
+  if (list.length > UPDATE_NAMES_MAX) throw new Error(`the names of the corepackages take ${list.length} bytes, ${UPDATE_NAMES_MAX} fit`);
+  if (settings.length > UPDATE_SETUP_MAX) throw new Error(`the settings take ${settings.length} bytes, ${UPDATE_SETUP_MAX} fit`);
+  if (!names.length) tree = bundle = new Uint8Array(0);
+  const tail = new Uint8Array(sectors(tree.length) + sectors(bundle.length)).fill(0xff);
+  tail.set(tree);
+  tail.set(bundle, sectors(tree.length));
+  const head = new Uint8Array(168);
+  const view = new DataView(head.buffer);
+  [UPDATE_FILE_MAGIC, UPDATE_FILE_VERSION, id, firmware.length, tree.length, bundle.length, diskNeed, list.length, settings.length].forEach((n, i) => view.setUint32(4 * i, n, true));
+  view.setUint16(36, min, true);
+  view.setUint16(38, max, true);
+  let at = 40;
+  for (const part of [firmware, tail, table, settings]) {
+    head.set(new Uint8Array(await crypto.subtle.digest("SHA-256", part)), at);
+    at += 32;
+  }
+  const end = new Uint8Array(8);
+  new DataView(end.buffer).setUint32(0, UPDATE_FILE_END_MAGIC, true);
+  new DataView(end.buffer).setUint32(4, firmware.length, true);
+  return [firmware, head, list, settings, table, tail, end];
 }
 
 export async function sha256Hex(data) {
