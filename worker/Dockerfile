@@ -1,8 +1,6 @@
-# ESPHome Media Relay worker: Chromium and ffmpeg for the panels, on another machine.
-# In the worker's folder (relay_core next to this file):  docker build -t media-relay-worker .
-# In the esphome-media-relay repository:  docker build -f worker/Dockerfile --build-arg CORE=custom_components/esphome_media_relay/relay_core -t media-relay-worker .
+# Built from the repository's root: compose.yaml beside this file does it.
 FROM debian:trixie-slim
-ARG CORE=relay_core
+ARG CORE=custom_components/esphome_media_relay/relay_core
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         chromium ffmpeg python3 python3-aiohttp python3-pil \

@@ -1,4 +1,3 @@
-# /etc/systemd/system/media-relay-worker.service -- relay_core in /opt/media-relay-worker, the token in /etc/media-relay-worker.env
 [Unit]
 Description=ESPHome Media Relay worker (Chromium and ffmpeg for the panels)
 After=network-online.target

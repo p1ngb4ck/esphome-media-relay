@@ -33,6 +33,6 @@ in the next step.
 ## Good to know
 
 - A panel keeps **24 contacts**. With more, the first 24 by name are sent. Use categories in VoIP Stack to choose.
-- The list replaces the contacts on the panel.
+- The list replaces the contacts on the panel. An empty list is not sent, so the panel then keeps the ones it has.
 - Each contact has one number on the panel: the preferred one, else the mobile number, else the first. Without a number its SIP address is used.
 - The name of a caller comes from your router or provider. The panel does not look it up in this list yet, and it shows no pictures yet.

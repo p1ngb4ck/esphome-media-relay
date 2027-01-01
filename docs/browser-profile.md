@@ -1,47 +1,37 @@
-# Browser: the profile
+# The browser on the panel: its profile
 
-The panel's **Browser** connection runs a normal browser on the Home Assistant host (esphome_media_relay starts a VNC
-server, Xvnc, with only the browser in it, and shows it on the panel as a remote desktop). Its logins, cookies,
-bookmarks, history and settings live in a **profile folder** that stays across sessions and restarts.
+The browser in the panel's Remote-Desktop app runs on the computer of Home Assistant. Its logins, cookies, bookmarks and history are kept there in a
+folder, the **profile**. They are still there the next time.
 
-## 1. Where it is
+## Before you log in to something
 
-- **Profile folder empty** (the default): esphome_media_relay uses one folder per panel and browser and makes it the
-  first time the Browser starts:
-  `<config>/esphome_media_relay/browser/<panel's entry id>/<browser>`, e.g.
-  `/config/esphome_media_relay/browser/01JC.../chromium` (Home Assistant OS / Container) or
-  `/home/homeassistant/.homeassistant/esphome_media_relay/browser/01JC.../firefox` (Core).
-  Switching the browser gives it its own folder; the other one stays.
-- **Profile folder set** in the panel's ESPHome Media Relay options in Home Assistant: that folder, made when it is
-  missing. It must be writable by the user Home Assistant runs as, and be empty or hold a browser profile. On the
-  panel (Settings > SPICE desktop > Browser) only a folder below `<config>/esphome_media_relay/browser` is taken.
+- Anyone at the panel can use what you are logged in to. Use accounts you are fine having on a panel.
+- Anyone who can read Home Assistant's configuration folder or its backups can use these logins too. You can leave the folder out of your backups.
+- On Home Assistant OS and Container the browser opens no files of the computer and cannot upload any. If you installed Home Assistant in another
+  way, whoever uses the browser can open the files that Home Assistant's user can read.
 
-Where Home Assistant runs as root (Home Assistant OS / Container) the browser runs as the user `nobody`, and the
-profile folder is given to that user. Only the browser's user (and root) can read it.
+## Where it is
 
-esphome_media_relay never empties or deletes a profile folder.
+`<config>/esphome_media_relay/browser/<panel's entry id>/<browser>`, for example
+`/config/esphome_media_relay/browser/01JC.../chromium`. It is made the first time. Another browser gets a folder of its own, and the old one stays.
 
-One profile per panel: a browser keeps its profile locked while it runs, so a second panel set to the same
-folder is refused while the first one's Browser runs.
+You can enter a folder of your own in the panel's settings under **Browser**. It must be empty or hold a profile of that browser, and Home Assistant
+must be able to write to it. Two panels cannot use the same folder at the same time. On the panel itself only folders below
+`<config>/esphome_media_relay/browser` can be entered.
 
-## 2. Using an existing profile (optional)
+On Home Assistant OS and Container the folder belongs to the user `nobody`, as whom the browser runs.
 
-You can copy a profile of the same browser from a computer into the panel's folder:
-- Chromium / Chrome: the contents of the profile's user data folder (Linux `~/.config/chromium`, Windows
-  `%LOCALAPPDATA%\Google\Chrome\User Data`). Firefox: the contents of one profile folder (`about:profiles` shows it).
-- Close the browser on the computer first, and copy while the panel's Browser is not running.
-- Saved passwords usually do not come along: browsers encrypt them with the computer's own keyring. Cookies,
-  bookmarks, history and extensions do.
-- A profile of a newer browser version than the host's may be refused by the older one.
+## Start over, or remove it
 
-## 3. Things to know
+The folder grows with the browser's cache, some hundred MB are normal. The integration never empties or deletes it. To start over, close the browser
+on the panel, wait until it has ended (10 minutes, or what you set under **Keep it running**) and empty the folder.
 
-- The folder holds your sessions and cookies: anyone with access to Home Assistant's configuration (and its
-  backups) can use them. Use accounts you are fine having on the panel, or exclude the folder from backups.
-- On Home Assistant OS / Container the browser opens no local files and shows no file dialogs (no uploads from the
-  host). Elsewhere it runs as Home Assistant's own user: whoever uses the panel's Browser can open the
-  files that user can read.
-- It grows with the browser's cache (some hundred MB is normal). To start over: stop the Browser on the panel,
-  empty the folder yourself.
-- The browser runs on the host only while the panel uses it and for "Keep running after closing" minutes after
-  (tabs stay open in between); then it ends, the profile stays.
+## Take over a profile from a computer
+
+You can copy the profile of the same browser into the panel's folder:
+
+- Chromium and Chrome: what is in the user data folder (Linux `~/.config/chromium`, Windows `%LOCALAPPDATA%\Google\Chrome\User Data`).
+- Firefox: what is in one profile folder. `about:profiles` shows where it is.
+
+Close the browser on the computer and on the panel first. Saved passwords usually do not come along, because browsers encrypt them with the
+computer's own key. Cookies are encrypted the same way by some browsers. A browser may refuse a profile made by a newer version.
