@@ -27,5 +27,5 @@
     "pyrogrammod==2.4.1",
     "segno>=1.5"
   ],
-  "version": "0.10.11"
+  "version": "0.10.12"
 }

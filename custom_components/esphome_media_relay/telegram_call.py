@@ -335,6 +335,8 @@ class TelegramGateway:
                     file_name = file_name or stored
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.warning("Telegram message from %s: media not stored: %s", user.id, err)
+            else:
+                _LOGGER.warning("Telegram message from %s: its file of %d MB is too large", user.id, size >> 20)
         data = {
             "channel": "telegram",
             "chat_id": str(message.chat.id),

@@ -20,6 +20,10 @@
          the panel's Browser (desktop/browser_host.py): this host's browser in a VNC server of its own,
          started at the panel's size, shown as a VNC desktop; 502 {"message"} as above (its profile
          folder missing, no VNC server or browser here)
+    POST /api/esphome_media_relay/desktop {"port", "action": "vnc", "width", "height"}
+         the Browser for the panel's own VNC client (desktop/browser_door.py): {"ok": true, "port", "password"}, a
+         port it connects to once, from its address; {"ok": false, "starting": true}
+         while it still starts or is installed (ask again); 502 {"message"} as above
     POST /api/esphome_media_relay/desktop {"port", "action": "stop"}
          the panel's desktop ends
     POST /api/esphome_media_relay/cast {"port", "action": "start", "fps", "width", "height", "sound"}
@@ -97,6 +101,7 @@ from .const import (
 )
 from .cover import PICTURE_MAX_BYTES, PictureSource, async_find_picture
 from .dashboard import is_dashboard
+from .desktop.browser_door import BrowserStarting
 from .desktop.browser_host import BROWSERS
 from .desktop.caster import KIND_BROWSER, KIND_SPICE, KIND_VNC
 from .desktop.session import DesktopError
@@ -125,6 +130,7 @@ ITEMS_MAX = 500  # a folder's items sent at most
 FOLDERS_KEPT = 2000  # browsed folders remembered for their parent and path
 IMAGE_MAX = 8192
 IMAGE_QUALITIES = (90, 80, 70, 60, 50, 40)
+BROWSER_MIN, BROWSER_MAX = 100, 4096
 
 # Media sources that offer only some types; any other is listed under every type, its folders showing
 # only the items of the type asked for.
@@ -649,6 +655,21 @@ class DesktopView(HomeAssistantView):
         if action == "stop":
             await self._relay.async_stop_desktop(panel)
             return self.json({"ok": True})
+        if action == "vnc":
+            try:
+                size = (int(data["width"]), int(data["height"]))
+            except (KeyError, ValueError, TypeError):
+                size = (0, 0)
+            if not all(BROWSER_MIN <= side <= BROWSER_MAX for side in size):
+                return self.json_message('expected {"width", "height"}: the panel\'s picture', 400)
+            try:
+                door = await self._relay.async_open_browser(panel, str(request.remote), size)
+            except BrowserStarting:
+                return self.json({"ok": False, "starting": True})
+            except (DesktopError, OSError) as err:
+                _LOGGER.warning("%s: no Browser: %s", panel.name, err)
+                return self.json_message(str(err), 502)
+            return self.json({"ok": True, "port": door.port, "password": door.password})
         if data.get("kind") == KIND_BROWSER:
             try:
                 await self._relay.async_start_browser(panel, bool(data.get("mobile")))

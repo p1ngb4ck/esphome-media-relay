@@ -1,4 +1,4 @@
-"""Chromium for the relay's (and its worker's) pages, driven over the DevTools protocol with aiohttp (no Playwright).
+"""Chromium for the relay's (and its worker's) pages, driven over the DevTools protocol on a pipe (no Playwright).
 
 Which Chromium: on Home Assistant OS and Container (Alpine, musl) Alpine's own, installed once with
 apk into its own tree under <config>/.esphome_media_relay/chromium (its own package database, so it survives
@@ -24,8 +24,6 @@ import stat
 import tempfile
 from typing import Any, NamedTuple
 
-import aiohttp
-
 from .link import RelayError
 from .urls import without_login
 
@@ -50,8 +48,11 @@ FLAGS = (
     "--disable-gpu",
     "--hide-scrollbars",
     "--force-device-scale-factor=1",
-    "--remote-debugging-port=0",
+    "--remote-debugging-pipe",
 )
+# DevTools: Chromium reads from its file 3 and answers on its file 4.
+PIPE_SHELL = 'exec "$@" 3<&0 4>&1 </dev/null >/dev/null'
+MESSAGE_MAX = 64 * 1024 * 1024
 FIT_TRIES = 3
 RESIZE_WAIT_MS = 500
 PROFILE_PREFIX = "esphome_media_relay_chromium_"
@@ -108,20 +109,20 @@ def _reachable(path: str) -> bool:
 
 
 def browser_account(*paths: str) -> Account | None:
-    """Executor: the account for programs that need these paths; None: they run as the relay itself."""
+    """Executor: the account for programs that need these paths; None: they run as the relay itself,
+    which is not root. A browser never runs as root."""
     if os.geteuid() != 0:
         return None
     try:
         user = pwd.getpwnam(BROWSER_USER)
         closed = next((path for path in paths if not _reachable(path)), None)
     except (KeyError, OSError) as err:
-        _LOGGER.warning("The browser runs as root: no user %s to run it as (%s)", BROWSER_USER, err)
-        return None
+        raise RelayError(f"No browser: there is no user {BROWSER_USER} to run it as ({err})") from err
     if closed is not None:
-        _LOGGER.warning(
-            "The browser runs as root: other users cannot get to %s. Allow it on the folders above (chmod o+x)", closed
+        raise RelayError(
+            f"No browser: it runs as the user {BROWSER_USER}, who cannot get to {closed}. "
+            "Allow it on the folders above it (chmod o+x)"
         )
-        return None
     return Account(user.pw_uid, user.pw_gid)
 
 
@@ -219,7 +220,7 @@ async def _alpine_install(run: Run, root: str) -> Chromium:
     apk = shutil.which("apk")
     if apk is None or os.geteuid() != 0:
         raise RelayError("Chromium cannot be installed here: apk as root is needed")
-    _LOGGER.info("Installing Alpine's Chromium into %s, once (some 800 MB)", root)
+    _LOGGER.warning("Installing Chromium into %s, once (some 800 MB): this takes several minutes", root)
     await run(_alpine_prepare, root)
     proc = await asyncio.create_subprocess_exec(
         apk,
@@ -249,7 +250,7 @@ async def _alpine_install(run: Run, root: str) -> Chromium:
     chromium = _alpine_ready(root)
     if chromium is None:
         raise RelayError("Chromium was installed but is not where it should be")
-    _LOGGER.info("Chromium installed")
+    _LOGGER.warning("Chromium is installed")
     return chromium
 
 
@@ -268,7 +269,7 @@ async def async_alpine_add(run: Run, data_dir: str, packages: tuple[str, ...], b
     async with _install_lock:
         if all(os.access(os.path.join(root, path), os.X_OK) for path in binaries):
             return chromium
-        _LOGGER.info("Installing %s into %s, once", ", ".join(packages), root)
+        _LOGGER.warning("Installing %s into %s, once: this takes a few minutes", ", ".join(packages), root)
         proc = await asyncio.create_subprocess_exec(
             "apk",
             "--root",
@@ -326,8 +327,6 @@ class Browser:
     def __init__(self) -> None:
         self._proc: asyncio.subprocess.Process | None = None
         self._profile: str | None = None
-        self._http: aiohttp.ClientSession | None = None
-        self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._reader: asyncio.Task | None = None
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future] = {}
@@ -355,35 +354,34 @@ class Browser:
         if needs_no_sandbox():
             args.insert(1, "--no-sandbox")
         self._proc = await asyncio.create_subprocess_exec(
+            "/bin/sh",
+            "-c",
+            PIPE_SHELL,
+            "sh",
             *args,
             "about:blank",
             env=program_env(chromium.env, self._profile if account is not None else None),
-            stdout=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
+            limit=MESSAGE_MAX,
             start_new_session=True,  # its own process group: all of its processes end with it
             **run_as(account),
         )
-        port_file = os.path.join(self._profile, "DevToolsActivePort")
-        lines: list[str] = []
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + START_TIMEOUT_S
-        while len(lines) < 2:
-            if self._proc.returncode is not None:
-                raise RelayError(f"Chromium ended right away (exit {self._proc.returncode})")
-            if loop.time() > deadline:
-                raise RelayError("Chromium did not start")
-            await asyncio.sleep(0.2)
-            lines = await run(_read_lines, port_file)
-        self._http = aiohttp.ClientSession()
-        self._ws = await self._http.ws_connect(f"ws://127.0.0.1:{lines[0]}{lines[1]}", max_msg_size=0)
-        self._reader = asyncio.create_task(self._read())
-
-    async def _read(self) -> None:
+        self._reader = asyncio.create_task(self._read(self._proc.stdout))
         try:
-            async for msg in self._ws:
-                if msg.type != aiohttp.WSMsgType.TEXT:
-                    continue
-                data = json.loads(msg.data)
+            await asyncio.wait_for(self.send("Browser.getVersion"), START_TIMEOUT_S)
+        except (ConnectionError, TimeoutError) as err:
+            raise RelayError("Chromium did not start") from err
+
+    async def _read(self, reader: asyncio.StreamReader) -> None:
+        try:
+            while True:
+                try:
+                    message = await reader.readuntil(b"\0")
+                except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, OSError):
+                    return
+                data = json.loads(message[:-1])
                 if (msg_id := data.get("id")) is not None:
                     if (future := self._pending.pop(msg_id, None)) is not None and not future.done():
                         if "error" in data:
@@ -406,7 +404,7 @@ class Browser:
         params: dict[str, Any] | None = None,
         session: str | None = None,
     ) -> dict:
-        if self._ws is None or self._ws.closed:
+        if self._proc is None or self._proc.stdin.is_closing() or self._reader is None or self._reader.done():
             raise ConnectionError("Chromium went away")
         msg_id = next(self._ids)
         message: dict[str, Any] = {
@@ -418,7 +416,7 @@ class Browser:
             message["sessionId"] = session
         future = asyncio.get_running_loop().create_future()
         self._pending[msg_id] = future
-        await self._ws.send_str(json.dumps(message))
+        self._proc.stdin.write(json.dumps(message).encode() + b"\0")
         return await asyncio.wait_for(future, CALL_TIMEOUT_S)
 
     def on(self, session: str | None, method: str, handler: Callable[[dict], None]) -> None:
@@ -442,15 +440,12 @@ class Browser:
         return page
 
     async def close(self) -> None:
-        if self._ws is not None and not self._ws.closed:
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(self.send("Browser.close"), 5)
-            await self._ws.close()
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(self.send("Browser.close"), 5)
         if self._reader is not None:
             self._reader.cancel()
-        if self._http is not None:
-            await self._http.close()
         if self._proc is not None:
+            self._proc.stdin.close()
             # The whole group: its renderer, GPU and utility processes too.
             if self._proc.returncode is None:
                 _signal_group(self._proc.pid, signal.SIGTERM)
@@ -463,7 +458,7 @@ class Browser:
                 await self._proc.wait()
         if self._profile is not None:
             await asyncio.get_running_loop().run_in_executor(None, shutil.rmtree, self._profile, True)
-        self._ws = self._http = self._proc = self._profile = self._reader = None
+        self._proc = self._profile = self._reader = None
 
 
 def _signal_group(pid: int, sig: int) -> None:
@@ -555,14 +550,6 @@ class BrowserPool:
                 browser, self._browser = self._browser, None
                 browser.on_closed = None
                 await browser.close()
-
-
-def _read_lines(path: str) -> list[str]:
-    try:
-        with open(path, encoding="ascii") as file:
-            return [line.strip() for line in file.read().splitlines() if line.strip()]
-    except OSError:
-        return []
 
 
 class Page:

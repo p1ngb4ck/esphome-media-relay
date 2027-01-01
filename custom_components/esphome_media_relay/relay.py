@@ -116,6 +116,7 @@ from .benchmark import async_run_benchmark
 from .browser import async_browser_pool
 from .cast import DEFAULT_CAST_FORMAT, DEFAULT_CAST_NAME, CastReceiver, LiveFeed
 from .dashboard import Dashboard, DashboardSettings, find_switch_entity
+from .desktop.browser_door import BrowserDoor
 from .desktop.browser_host import BrowserHost
 from .desktop.caster import KIND_BROWSER, DesktopCaster
 from .keyboard_layouts import KeyboardLayouts
@@ -382,7 +383,7 @@ class Relay:
         self._art: dict[str, PictureSource] = {}
         self._cover_tasks: dict[str, asyncio.Task] = {}
         self._dashboards: dict[str, Dashboard] = {}
-        self._desktops: dict[str, DesktopCaster] = {}  # remote desktops the panels asked for
+        self._desktops: dict[str, DesktopCaster | BrowserDoor] = {}  # remote desktops the panels asked for
         self._browser_hosts: dict[str, BrowserHost] = {}  # the panels' Browsers (their VNC servers here)
         self.live_options: set[str] = set()
         self._casts: dict[str, CastReceiver] = {}  # screencasts the panels send (cast.py)
@@ -455,10 +456,11 @@ class Relay:
         source = self.sources.get(entry_id)
         if not isinstance(source, Enigma2Source):
             raise RelayError(f"No Enigma2 receiver for {media_id}")
-        name = next(
-            (c.name for c in await source.async_channels() if c.media_id == media_id),
-            ref,
-        )
+        try:
+            channels = await source.async_channels()
+        except SourceError as err:
+            raise RelayError(f"The receiver does not answer: {err}") from err
+        name = next((c.name for c in channels if c.media_id == media_id), ref)
         return Playable(source.stream_url(ref), name, live=True, output=source.output)
 
     async def _m3u(self, media_id: str) -> Playable:
@@ -1000,6 +1002,30 @@ class Relay:
         self._browser_host(panel).mobile = mobile
         await self.async_start_desktop(panel, KIND_BROWSER, "127.0.0.1", 0, "", 0)
 
+    async def async_open_browser(self, panel: Panel, address: str, size: tuple[int, int]) -> BrowserDoor:
+        """The panel's Browser for its own VNC client: where it connects to, from this address, once."""
+        await self.async_stop_desktop(panel)
+        await self._hide_dashboard(panel)
+        await self._stop_cover(panel)
+        host = self._browser_host(panel)
+        host.mobile = False
+        door = BrowserDoor(panel, address, host, self._desktop_ended, partial(self._browser_unused, panel.id))
+        self._desktops[panel.id] = door
+        try:
+            await door.start(size)
+        except BaseException:
+            if self._desktops.get(panel.id) is door:
+                del self._desktops[panel.id]
+                self.show_dashboard(panel)
+            self._browser_unused(panel.id)
+            raise
+        return door
+
+    def _browser_unused(self, panel_id: str) -> None:
+        """A start that nobody waits for any more: the Browser ends as after use."""
+        if panel_id not in self._desktops and (host := self._browser_hosts.get(panel_id)) is not None:
+            host.release()
+
     def _browser_host(self, panel: Panel) -> BrowserHost:
         host = self._browser_hosts.get(panel.id)
         if host is None:
@@ -1025,11 +1051,11 @@ class Relay:
         if (caster := self._desktops.get(panel.id)) is not None:
             await caster.stop()
 
-    def _desktop_ended(self, caster: DesktopCaster, _reason: str | None) -> None:
-        if caster.kind == KIND_BROWSER and (host := self._browser_hosts.get(caster.panel.id)) is not None:
-            host.release()
+    def _desktop_ended(self, caster: DesktopCaster | BrowserDoor, _reason: str | None) -> None:
         if self._desktops.get(caster.panel.id) is caster:
             del self._desktops[caster.panel.id]
+            if caster.kind == KIND_BROWSER:
+                self._browser_unused(caster.panel.id)
             if self.panels.get(caster.panel.id) is caster.panel:
                 self.show_dashboard(caster.panel)
 

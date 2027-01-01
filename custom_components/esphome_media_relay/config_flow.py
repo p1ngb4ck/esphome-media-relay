@@ -10,6 +10,7 @@ Home Assistant media sources and cameras need no setup: every panel can play the
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import timedelta
 import logging
 from typing import Any
@@ -37,6 +38,7 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
@@ -167,6 +169,34 @@ DASHBOARD_GROUPS = SelectSelector(
     )
 )
 DASHBOARD_TOKEN_DAYS = 3650
+PANEL_SECTIONS = {
+    "dashboard_settings": (
+        CONF_DASHBOARD_SCHEME,
+        CONF_DASHBOARD_QUALITY,
+        CONF_DASHBOARD_FPS,
+        CONF_DASHBOARD_KEEP,
+    ),
+    "video_settings": (CONF_FPS, CONF_QUALITY, CONF_TAP_TO_STOP),
+    "sound_settings": (
+        CONF_HA_SOUND,
+        CONF_OUTPUT_ENTITY,
+        CONF_DEFAULT_OUTPUT,
+        CONF_AUDIO_CODEC,
+        CONF_SAMPLE_RATE,
+        CONF_CHANNELS,
+    ),
+    "browser_settings": (CONF_BROWSER_APP, CONF_BROWSER_HOME, CONF_BROWSER_KEEP, CONF_BROWSER_PROFILE),
+    "screencast_settings": (CONF_CAST_DIR, CONF_CAST_NAME, CONF_CAST_FORMAT),
+    "messenger_settings": (CONF_META_VERIFY_TOKEN, CONF_META_APP_SECRET),
+    "expert_settings": (
+        CONF_HOST,
+        CONF_PORT,
+        CONF_DESKTOP_QUALITY,
+        CONF_DESKTOP_FPS,
+        KEYBOARD_SOURCE,
+        KEYBOARD_KEYSYMS,
+    ),
+}
 
 
 def _picture_schema(values: dict[str, Any]) -> dict[Any, Any]:
@@ -302,16 +332,35 @@ def _panel_schema(
     }
 
 
+def _in_sections(schema: vol.Schema) -> vol.Schema:
+    """The panel's form: what everyone needs on top, the rest in closed sections."""
+    left = dict(schema.schema)
+    grouped = {}
+    for name, keys in PANEL_SECTIONS.items():
+        if fields := {marker: left.pop(marker) for marker in list(left) if marker.schema in keys}:
+            grouped[vol.Required(name)] = section(vol.Schema(fields), {"collapsed": True})
+    return vol.Schema({**left, **grouped})
+
+
+def _without_sections(user_input: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What the form sends, as the flat options they are kept as."""
+    if user_input is None:
+        return None
+    flat = {key: value for key, value in user_input.items() if key not in PANEL_SECTIONS}
+    for name in PANEL_SECTIONS:
+        flat.update(user_input.get(name) or {})
+    return flat
+
+
 def _panel_errors(values: dict[str, Any]) -> dict[str, str]:
-    """What of a panel's settings is not taken, by field."""
-    errors = {}
+    """What of a panel's settings is not taken; a section's field is told for the whole form."""
     if not is_dashboard(values.get(CONF_DASHBOARD) or ""):
-        errors[CONF_DASHBOARD] = "dashboard_address"
+        return {CONF_DASHBOARD: "dashboard_address"}
     if start_page(values.get(CONF_BROWSER_HOME) or "") is None:
-        errors[CONF_BROWSER_HOME] = "browser_home_address"
+        return {"base": "browser_home_address"}
     if values.get(CONF_META_VERIFY_TOKEN) and not values.get(CONF_META_APP_SECRET):
-        errors[CONF_META_APP_SECRET] = "meta_app_secret_needed"
-    return errors
+        return {"base": "meta_app_secret_needed"}
+    return {}
 
 
 def _panel_facts(hass: HomeAssistant, device_id: str | None) -> tuple[bool, int | None]:
@@ -646,6 +695,7 @@ class EsphomeMediaRelayConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_panel_setup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Its address, stream port, dashboard and picture (and, without its own, an audio player)."""
+        user_input = _without_sections(user_input)
         errors = _panel_errors(user_input) if user_input is not None else {}
         if user_input is not None and not errors:
             self._options = user_input
@@ -666,7 +716,7 @@ class EsphomeMediaRelayConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="panel_setup" if own_audio else "panel_setup_audio",
-            data_schema=schema,
+            data_schema=_in_sections(schema),
             errors=errors,
             description_placeholders={"address": _esphome_address(self.hass, self._device_id) or "-"},
         )
@@ -834,6 +884,7 @@ class EsphomeMediaRelayOptionsFlow(OptionsFlow):
                     menu_options=["settings", "test"],
                     description_placeholders={"address": _esphome_address(self.hass, device_id) or "-"},
                 )
+            user_input = _without_sections(user_input)
             errors = _panel_errors(user_input) if user_input is not None else {}
             if user_input is not None and not errors:
                 # Kept: a dashboard token set by hand before the dashboard had its own user.
@@ -863,7 +914,7 @@ class EsphomeMediaRelayOptionsFlow(OptionsFlow):
             address = _esphome_address(self.hass, device_id)
             return self.async_show_form(
                 step_id="init" if own_audio else "init_audio",
-                data_schema=schema,
+                data_schema=_in_sections(schema),
                 errors=errors,
                 description_placeholders={"address": address or "-"},
             )
@@ -872,10 +923,20 @@ class EsphomeMediaRelayOptionsFlow(OptionsFlow):
             {CONF_AUDIO_OUTPUT: values[CONF_AUDIO_OUTPUT]} if values.get(CONF_AUDIO_OUTPUT) else {},
         ).schema
         if kind == TYPE_ENIGMA2:
+            errors = {}
             if user_input is not None:
-                return self.async_create_entry(data=user_input)
+                receiver = Enigma2Source(self.hass, "check", "", {**self.config_entry.data, **user_input})
+                # A receiver that is off now keeps no setting from being saved.
+                with contextlib.suppress(SourceError):
+                    if user_input.get(CONF_BOUQUET) and not await receiver.async_channels(force=True):
+                        errors[CONF_BOUQUET] = "no_bouquet"
+                if not errors:
+                    return self.async_create_entry(data=user_input)
+                values, output = {**values, **user_input}, self.add_suggested_values_to_schema(
+                    vol.Schema(output), user_input
+                ).schema
             schema = vol.Schema({**_enigma2_schema(values), **output})
-            return self.async_show_form(step_id="enigma2", data_schema=schema)
+            return self.async_show_form(step_id="enigma2", data_schema=schema, errors=errors)
         if kind == TYPE_M3U:
             if user_input is not None:
                 return self.async_create_entry(data=user_input)

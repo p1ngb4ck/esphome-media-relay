@@ -260,7 +260,10 @@ class BrowserHost:
             raise DesktopError(f"Browser profile folder {profile} is in use by {other}")
         xvnc, browser, extra = await self._binaries(name)
         run = self._hass.async_add_executor_job
-        account = await run(browser_account, xvnc, browser, profile)
+        try:
+            account = await run(browser_account, xvnc, browser, profile)
+        except RelayError as err:
+            raise DesktopError(str(err)) from err
         try:
             await run(_own_profile, profile, account)
             self.password = secrets.token_urlsafe(6)

@@ -227,7 +227,7 @@ class PanelTester:
         rows = [row for row in result["steps"] if "drawn_fps" in row]
         if not rows:
             note = next((row.get("note") for row in result["steps"] if row.get("note")), "no figures")
-            self._find(TEST_STREAM, SKIPPED, f"{note} (the panel needs stream_statistics: built in)")
+            self._find(TEST_STREAM, SKIPPED, f"{note} (the panel's firmware is older and sends none)")
             return
         self.report.figures[TEST_STREAM] = rows
         best = max(rows, key=lambda row: row["drawn_fps"])
@@ -465,7 +465,7 @@ class PanelTester:
                 TEST_TV,
                 SKIPPED if not sent else LIMIT,
                 f"{fps} pictures/s at quality {quality}: the host encodes {speed:.1f}× real time, {mbit:.1f} Mbit/s; "
-                "no figures from the panel (its firmware needs stream_statistics: and the AVI figures)",
+                "the panel reports no figures of its own here",
             )
             return
         decoded = frames / (ms / 1000)
@@ -567,7 +567,7 @@ class PanelTester:
         window = _window(reports, start, end)
         ms = _sum(window, MS)
         if not ms:
-            self._find(TEST_SOUND, SKIPPED, "no figures from the panel (stream_statistics: not built in)")
+            self._find(TEST_SOUND, SKIPPED, "no figures from the panel (its firmware is older and sends none)")
             return
         expected = rate * channels * 2 * (ms / 1000)
         share = min(100.0, _sum(window, SOUND_BYTES) / expected * 100)

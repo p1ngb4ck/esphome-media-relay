@@ -3,7 +3,7 @@
 Synthetic pictures at the panel's picture size (made upright, turned onto it as it wants) go to it as JPEG rectangles, as fast as it takes them
 (or at a set rate) -- each frame whole, or split into a grid of tiles -- once for every grid and JPEG
 quality asked for. The panel reports what arrived and what it drew once a second ('M', its
-stream_statistics); each step's reports are summed up into one row.
+'M'); each step's reports are summed up into one row.
 """
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ def _row(step: Step, frames: list, sent_frames: int, sent_s: float, reports: lis
     }
     ms = sum(r[MS] for r in reports)
     if not ms:
-        row["note"] = "no figures from the panel (stream_statistics not built in?)"
+        row["note"] = "no figures from the panel (its firmware is older and sends none)"
         return row
     per_s = 1000 / ms
     drawn = sum(r[DRAWN] for r in reports)
@@ -144,8 +144,6 @@ async def async_run_benchmark(
     link = PanelLink(panel, lambda _tapped: ended.set(), on_stats=lambda values: reports.append((loop.time(), values)))
     await link.open()
     try:
-        if not link.shown:
-            raise RelayError(f"{panel.name} does not show a sender's picture now (a file plays, or it sleeps)")
         if not link.still:
             raise RelayError(f"{panel.name} takes no JPEG rectangles")
         picture = link.picture

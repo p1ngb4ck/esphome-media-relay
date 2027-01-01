@@ -197,6 +197,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         elif hass.services.has_service("script", "p4_messenger_out"):
             data.pop("panel", None)
             await hass.services.async_call("script", "p4_messenger_out", data, blocking=False)
+        else:
+            _LOGGER.warning("A %s message from a panel was not sent: script.p4_messenger_out is missing", data["channel"])
 
     # A panel's call has no user and passes.
     async_register_admin_service(hass, DOMAIN, "messenger_out", _messenger_out, schema=MESSENGER_OUT_SCHEMA)

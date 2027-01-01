@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 from .browser import BrowserPool, Page
-from .link import PanelLink, Picture
+from .link import PanelLink, Picture, RelayError
 from .udisp import HEARTBEAT, HEARTBEAT_S, UDISP_HEADER, UDISP_TYPE_JPG, still_jpeg
 from .urls import web_origin
 
@@ -232,6 +232,7 @@ class PageCaster:
         self._frame = asyncio.Event()
         self._pressed = False
         self._casting = False
+        self._cast_quality = SCREENCAST_QUALITY
         self._attached = False
         self._lock = asyncio.Lock()  # one attach or detach at a time
         self._spawned: set[asyncio.Task] = set()
@@ -345,6 +346,9 @@ class PageCaster:
         self._size = None
         self._casting = False
         self._sound_format = None
+        if self._attached:
+            _LOGGER.warning("%s: Chromium ended while it showed the dashboard", self.panel.name)
+            self._ended(False)
 
     async def _close_page(self) -> None:
         self._cancel_keep()
@@ -401,17 +405,22 @@ class PageCaster:
             except Exception:  # noqa: BLE001 -- the page went away
                 pass
 
+    def _wanted_quality(self) -> int:
+        """Chromium's own JPEG goes to a panel that needs no turn: then it has the quality asked for."""
+        return self.max_quality if self._picture is None or not self._picture.turns else SCREENCAST_QUALITY
+
     async def _cast(self, on: bool) -> None:
         if self._page is None or on == self._casting:
             return
         self._casting = on
         if on:
             width, height = self._size
+            self._cast_quality = self._wanted_quality()
             await self._page.send(
                 "Page.startScreencast",
                 {
                     "format": "jpeg",
-                    "quality": SCREENCAST_QUALITY,
+                    "quality": self._cast_quality,
                     "maxWidth": width,
                     "maxHeight": height,
                 },
@@ -512,6 +521,7 @@ class PageCaster:
             self._shown,
             self._touch,
             self._hidden,
+            self._picture_changed,
             on_key=self._key,
             on_text=self._text,
             on_pointer=self._mouse,
@@ -583,13 +593,16 @@ class PageCaster:
             while True:
                 await self._frame.wait()
                 self._frame.clear()
+                if self._cast_quality != self._wanted_quality():
+                    await self._restart_cast()
+                    continue
                 if self.max_fps > 0 and (wait := last + 1 / self.max_fps - loop.time()) > 0:
                     await asyncio.sleep(wait)  # the newest frame by then goes out
                 frame, self._latest = self._latest, None
                 if frame is None:
                     continue
                 started = loop.time()
-                still = await self.run(still_jpeg, frame, self._picture, self._link.still, self.max_quality)
+                still = await self.run(still_jpeg, frame, self._picture, self._link.still, self.max_quality, True)
                 if still is None:
                     continue
                 last = loop.time()
@@ -608,7 +621,8 @@ class PageCaster:
                 )
                 self._link.writer.write(header + still)
                 await self._link.writer.drain()
-        except (ConnectionError, OSError):
+        except (ConnectionError, OSError, RelayError) as err:
+            _LOGGER.debug("%s: the dashboard ended: %s", self.panel.name, err)
             self._ended(False)
 
     async def _heartbeat(self) -> None:
@@ -631,6 +645,25 @@ class PageCaster:
     async def _restart_cast(self) -> None:
         await self._cast(False)
         await self._cast(True)
+
+    def _picture_changed(self) -> None:
+        self.spawn(self._new_picture())
+
+    async def _new_picture(self) -> None:
+        """The panel wants another size: the page is opened again in it."""
+        async with self._lock:
+            if not self._attached or self._link is None:
+                return
+            try:
+                await self._cast(False)
+                self._picture = self._link.picture
+                await self._ensure_browser(self._picture.upright)
+                await self._cast(True)
+                if self._capture_sound:
+                    await self._sound(True)
+            except (ConnectionError, OSError, RelayError) as err:
+                _LOGGER.warning("%s: the dashboard in another size: %s", self.panel.name, err)
+                self._ended(False)
 
     def _hidden(self) -> None:
         self.spawn(self._cast(False))

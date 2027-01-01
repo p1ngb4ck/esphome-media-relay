@@ -14,13 +14,18 @@ HEARTBEAT_S = 10  # the panel drops a sender silent for 30 s
 JPEG_QUALITIES = (90, 80, 70, 60, 50, 40)
 
 
-def still_jpeg(data: bytes, picture: Picture, limit: int, max_quality: int = JPEG_QUALITIES[0]) -> bytes | None:
+def still_jpeg(
+    data: bytes, picture: Picture, limit: int, max_quality: int = JPEG_QUALITIES[0], as_is: bool = False
+) -> bytes | None:
     """The picture fitted onto the panel on black, turned onto it, as a baseline JPEG of at most
-    `limit` bytes and `max_quality` (the panel's hardware decoder reads baseline JPEG)."""
+    `limit` bytes and `max_quality` (the panel's hardware decoder reads baseline JPEG). as_is: data is
+    such a JPEG already; one of the panel's size that is not to be turned goes to it unchanged."""
     from PIL import Image, ImageOps, UnidentifiedImageError  # noqa: PLC0415
 
     try:
         with Image.open(io.BytesIO(data)) as source:
+            if as_is and not picture.turns and source.size == picture.upright and len(data) <= limit:
+                return data
             image = source.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError):
         return None

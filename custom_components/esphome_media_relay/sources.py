@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import re
 import time
 from typing import Any
@@ -16,6 +17,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_AUDIO_OUTPUT, CONF_BOUQUET, CONF_STREAM_PORT, DEFAULT_E2_STREAM_PORT, ID_E2, ID_M3U
 from .relay_core.urls import without_login
+
+_LOGGER = logging.getLogger(__name__)
 
 CHANNEL_CACHE_S = 300
 HTTP_TIMEOUT = aiohttp.ClientTimeout(total=15)
@@ -79,6 +82,8 @@ class Enigma2Source:
                     continue
                 seen.add(ref)
                 channels.append(Channel(service.get("servicename", ref), f"{ID_E2}{self.entry_id}/{ref}", bouquet))
+        if self._bouquet and not channels:
+            _LOGGER.warning("%s: the receiver has no channels in a bouquet named '%s'", self.title, self._bouquet)
         self._channels = channels
         self._channels_at = time.monotonic()
         return channels
